@@ -1,5 +1,5 @@
 // modules/financeiro.js
-import { fmt, fmtD, pad, safeInner, safeText, showToast, openModal, closeModal, statusBadge, popularSelectsObras, obraName, markDeleted } from '../utils.js?v=20260430v';
+import { fmt, fmtD, pad, safeInner, safeText, showToast, openModal, closeModal, statusBadge, popularSelectsObras, obraName, markDeleted } from '../utils.js?v=20260501a';
 
 let _finLimit = 20;
 let _hideRT = false;
@@ -828,6 +828,10 @@ export function renderFinanceiro(state){
   // Auto-atualiza status (a_vencer/pendente) conforme as datas
   atualizarStatusVencimentos(state);
 
+  // Botão "Importar Histórico" só aparece se ainda não foi importado
+  const btnImp = document.getElementById('btn-importar-historico-ejh');
+  if (btnImp) btnImp.style.display = temFaturamentoHistoricoEJH(state) ? 'none' : '';
+
   const rec=state.fin.filter(x=>x.tipo==='Receita').reduce((a,x)=>a+x.valor,0);
   const des=state.fin.filter(x=>x.tipo==='Despesa').reduce((a,x)=>a+x.valor,0);
   const sal=rec-des;
@@ -1040,5 +1044,59 @@ function popularFiltrosFin(state) {
       (state.contas || []).map(c => `<option value="${c.id}">${c.nome}</option>`).join("");
     if (atual) selB.value = atual;
   }
+}
+
+// ── Importar Faturamento Histórico EJH (2016-2026) ────────────────────
+const FATURAMENTO_HISTORICO_EJH = []; // dados removidos do historico
+
+export function temFaturamentoHistoricoEJH(state) {
+  return (state.fin || []).some(f => f.cat === '📊 Faturamento Histórico');
+}
+
+export function importarFaturamentoHistoricoEJH(state) {
+  if (!Array.isArray(state.fin)) state.fin = [];
+  if (!state.counters) state.counters = {};
+  if (!state.counters.fin) state.counters.fin = 1;
+
+  if (temFaturamentoHistoricoEJH(state)) {
+    const existentes = state.fin.filter(f => f.cat === '📊 Faturamento Histórico').length;
+    if (!confirm(`⚠️ Já existem ${existentes} lançamentos com categoria "Faturamento Histórico".\n\nImportar novamente VAI DUPLICAR. Continuar mesmo assim?`)) {
+      return false;
+    }
+  }
+
+  const total = FATURAMENTO_HISTORICO_EJH.reduce((a, x) => a + x.valor, 0);
+  const totalFmt = total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const msg =
+    `IMPORTAR FATURAMENTO HISTÓRICO EJH\n\n` +
+    `• 9 lançamentos anuais (2016–2024)\n` +
+    `• 12 lançamentos mensais (2025) — R$ -\n` +
+    `• 38 lançamentos detalhados (jan–abr/2026) — R$ -\n\n` +
+    `TOTAL: ${FATURAMENTO_HISTORICO_EJH.length} lançamentos | R$ ${totalFmt}\n\n` +
+    `Estado atual: ${state.fin.length} lançamentos.\n\n` +
+    `Confirma a importação?`;
+  if (!confirm(msg)) return false;
+
+  // Backup defensivo no localStorage
+  try {
+    const backupKey = 'ejh_fin_backup_' + new Date().toISOString().replace(/[:.]/g, '-');
+    localStorage.setItem(backupKey, JSON.stringify(state.fin));
+    console.log('💾 Backup salvo:', backupKey);
+  } catch(e) { console.warn('Backup falhou:', e); }
+
+  // Insere todos de uma vez. Apenas UMA chamada a renderAtiva no wrapper de app.js
+  // dispara UM saveStateLocal + UM saveToCloud (com debounce). Evita o
+  // "Write stream exhausted" do Firestore.
+  FATURAMENTO_HISTORICO_EJH.forEach(e => {
+    state.fin.push({
+      id: 'FIN-' + pad(state.counters.fin++),
+      tipo: 'Receita', obraId: '', data: e.data,
+      desc: e.desc, cat: e.cat, status: 'pago',
+      valor: e.valor, obs: e.obs, contaId: '',
+    });
+  });
+
+  showToast(`✅ ${FATURAMENTO_HISTORICO_EJH.length} lançamentos históricos importados! Total: R$ ${totalFmt}`, 6000);
+  return true;
 }
 
