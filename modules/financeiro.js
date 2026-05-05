@@ -1039,9 +1039,11 @@ export function renderFinanceiro(state){
   // Botão "Importar Histórico" só aparece se ainda não foi importado
   const btnImp = document.getElementById('btn-importar-historico-ejh');
   if (btnImp) btnImp.style.display = temFaturamentoHistoricoEJH(state) ? 'none' : '';
-  // Botão "Importar Abril/2026" só aparece enquanto override de abr/2026 existir
-  const btnAbr = document.getElementById('btn-importar-abril-2026');
-  if (btnAbr) btnAbr.style.display = temOverrideAbril2026(state) ? '' : 'none';
+  // Botões "Importar [Mês]/2026" só aparecem enquanto o override existir
+  ['2026-02','2026-03','2026-04'].forEach(mk => {
+    const btn = document.getElementById('btn-imp-' + mk);
+    if (btn) btn.style.display = temPlanilhaParaImportar(state, mk) ? '' : 'none';
+  });
 
   // KPIs do topo: ano corrente, respeitando overrides do comparativo (consistência)
   const anoAtual = String(new Date().getFullYear());
@@ -1539,36 +1541,46 @@ export function rolarPendentesProximoMes(state) {
   return true;
 }
 
-// ── Importação one-shot: Abril/2026 da planilha de NF do usuário ─────
-// Substitui TODAS as receitas de 04/2026 (exceto transferências) pelas
-// 11 entradas exatas da planilha de NF. Mantém despesas e transferências.
+// ── Importação one-shot: meses históricos da planilha de NF do usuário ──
+// Substitui as receitas do mês escolhido (exceto transferências) pelas
+// entradas exatas da planilha de NF. Mantém despesas e transferências.
 // Remove o override manual após importar (passa a usar valor calculado).
-const _ABRIL_2026_PLANILHA = []; // dados removidos do historico
+const _PLANILHA_NF_2026 = {}; // dados removidos do historico
 
-// True se ainda há override de abril/2026 (= ainda não importou da planilha)
-export function temOverrideAbril2026(state) {
-  return state?.faturamentoMensal?.['2026-04'] !== undefined &&
-         state?.faturamentoMensal?.['2026-04'] !== null;
+const _MES_NOME_LONGO = {
+  '01':'Janeiro','02':'Fevereiro','03':'Março','04':'Abril','05':'Maio','06':'Junho',
+  '07':'Julho','08':'Agosto','09':'Setembro','10':'Outubro','11':'Novembro','12':'Dezembro'
+};
+
+// True se o mês tem planilha cadastrada E ainda há override (= não importou)
+export function temPlanilhaParaImportar(state, mesKey) {
+  if (!_PLANILHA_NF_2026[mesKey]) return false;
+  const ov = state?.faturamentoMensal?.[mesKey];
+  return ov !== undefined && ov !== null;
 }
 
-export function importarAbril2026Planilha(state) {
+export function importarMesPlanilha(state, mesKey) {
+  const entradas = _PLANILHA_NF_2026[mesKey];
+  if (!entradas) { showToast('⚠️ Planilha não cadastrada para ' + mesKey); return false; }
   if (!Array.isArray(state.fin)) state.fin = [];
+
   const aApagar = state.fin.filter(f =>
-    f.tipo === 'Receita' && f.data?.startsWith('2026-04') && !f.transferGroupId
+    f.tipo === 'Receita' && f.data?.startsWith(mesKey) && !f.transferGroupId
   );
-  const totalNovo = _ABRIL_2026_PLANILHA.reduce((a,x) => a + x.valor, 0);
-  const msg = `📋 Importar Abril/2026 da Planilha\n\n` +
-              `• Apaga ${aApagar.length} receitas existentes em 04/2026\n` +
-              `• Cria ${_ABRIL_2026_PLANILHA.length} lançamentos novos (total ${fmt(totalNovo)})\n` +
+  const totalNovo = entradas.reduce((a,x) => a + x.valor, 0);
+  const mesNome = _MES_NOME_LONGO[mesKey.split('-')[1]] + '/' + mesKey.split('-')[0];
+  const msg = `📋 Importar ${mesNome} da Planilha\n\n` +
+              `• Apaga ${aApagar.length} receitas existentes em ${mesKey}\n` +
+              `• Cria ${entradas.length} lançamentos novos (total ${fmt(totalNovo)})\n` +
               `• Mantém despesas e transferências do mês\n` +
-              `• Remove o override manual de Abril/2026\n\n` +
+              `• Remove o override manual de ${mesNome}\n\n` +
               `Continuar?`;
   if (!confirm(msg)) return false;
 
-  // 1. Remove receitas atuais de abril (exceto transferências)
+  // 1. Remove receitas atuais do mês (exceto transferências)
   aApagar.forEach(f => markDeleted(state, 'fin', f.id));
   state.fin = state.fin.filter(f => !(
-    f.tipo === 'Receita' && f.data?.startsWith('2026-04') && !f.transferGroupId
+    f.tipo === 'Receita' && f.data?.startsWith(mesKey) && !f.transferGroupId
   ));
 
   // 2. Resolve contas por nome do banco
@@ -1580,32 +1592,41 @@ export function importarAbril2026Planilha(state) {
   )?.id || '';
   const contaNubank  = acharConta('nubank');
   const contaSicredi = acharConta('sicredi');
+  const contaEspecie = acharConta('dinheiro') || acharConta('caixinha') || acharConta('caixa');
 
   // 3. Cria os lançamentos
   if (!state.counters) state.counters = {};
   if (!state.counters.fin) state.counters.fin = 1;
-  _ABRIL_2026_PLANILHA.forEach(e => {
+  entradas.forEach(e => {
+    let contaId = '';
+    if (e.conta === 'sicredi')      contaId = contaSicredi;
+    else if (e.conta === 'especie') contaId = contaEspecie;
+    else                            contaId = contaNubank;
     state.fin.push({
       id: 'FIN-' + pad(state.counters.fin),
       tipo: 'Receita',
       obraId: '',
       data: e.data,
-      contaId: e.conta === 'sicredi' ? contaSicredi : contaNubank,
+      contaId,
       desc: e.desc,
       cat: e.cat,
       status: 'pago',
       valor: e.valor,
-      obs: e.nf ? `NF ${e.nf}` : '',
+      obs: e.nf ? `NF ${e.nf}` : (e.conta === 'especie' ? 'Em espécie' : ''),
     });
     state.counters.fin++;
   });
 
   // 4. Remove override (passa a usar valor calculado)
-  if (state.faturamentoMensal) delete state.faturamentoMensal['2026-04'];
+  if (state.faturamentoMensal) delete state.faturamentoMensal[mesKey];
 
-  showToast(`✅ Abril/2026 importado: ${_ABRIL_2026_PLANILHA.length} receitas (${fmt(totalNovo)})`);
+  showToast(`✅ ${mesNome} importado: ${entradas.length} receitas (${fmt(totalNovo)})`);
   return true;
 }
+
+// Wrappers de backwards-compat (botão antigo no HTML ainda usa)
+export function temOverrideAbril2026(state) { return temPlanilhaParaImportar(state, '2026-04'); }
+export function importarAbril2026Planilha(state) { return importarMesPlanilha(state, '2026-04'); }
 
 // ── Edição de faturamento mensal (override) ──────────────────────────
 // state.faturamentoMensal['YYYY-MM'] = valor; sobrescreve a soma calculada
