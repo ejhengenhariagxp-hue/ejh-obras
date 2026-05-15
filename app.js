@@ -7,7 +7,7 @@ import { fmt, fmtD, pad, safeInner, safeText, showToast, nav, setBnActive,
          toggleFab, closeFab, openLightbox, closeLightbox, showSaveIndicator } from './utils.js?v=20260501g';
 import { loadState, fbInit, fbLoginGoogle, fbLogout,
          saveIaKey, getIaKey, setIaKey,
-         fbMigrarFotosAntigas, fbSalvarSnapshot } from './services.js?v=20260514d';
+         fbMigrarFotosAntigas, fbSalvarSnapshot } from './services.js?v=20260515b';
 import { addObra, delObra, renderObras, registrarMedicaoRapida, openEditObra, salvarObra, resetFormObra } from './modules/obras.js?v=20260501g';
 import { addOrc, delOrc, renderOrc, abrirOrcamentoObra, voltarOrcLista, renderOrcDetalhe, gerarOrcamentoComIA } from './modules/orcamento.js?v=20260501g';
 import { addCron, delCron, saveCronEdit, openCronEdit, setCronView, renderCron, renderGantt, renderCronAtivo } from './modules/cronograma.js?v=20260508d';
@@ -899,6 +899,10 @@ G.migrarFotosStorage = async () => {
     const r = await fbMigrarFotosAntigas(state, p => {
       console.log(`[Migração] ${p.migradas}/${p.total} — ${p.cur}`);
     });
+    try { localStorage.removeItem('ejh_obras_v4'); } catch (_) {}
+    _lastHash = '';
+    saveStateLocal();
+    if (window._fbUser) { clearTimeout(_fbSaveTimer); saveToCloud(); }
     renderAtiva();
     showToast(`✅ ${r.migradas} foto(s) migradas, ${r.falhas} falha(s), ${r.jaTinha} já estavam`, 8000);
     console.log('[Migração] Resultado:', r);
@@ -1543,17 +1547,29 @@ function compactStateParaLocal(s) {
 // PERSISTENTE no topo da página (não toast efêmero) que só some quando
 // o próximo save funcionar.
 function saveStateLocal() {
-  try {
-    const compact = compactStateParaLocal(state);
-    localStorage.setItem('ejh_obras_v4', JSON.stringify(compact));
+  const compact = compactStateParaLocal(state);
+  const json = JSON.stringify(compact);
+  const tryWrite = () => {
+    localStorage.setItem('ejh_obras_v4', json);
     if (Array.isArray(state.propostas)) {
       localStorage.setItem('ejh_propostas_bak', JSON.stringify(state.propostas));
     }
+  };
+  try {
+    tryWrite();
     hideSaveErrorBanner();
     return true;
   } catch (e) {
-    console.warn('saveStateLocal:', e?.message || e);
     const isQuota = e?.name === 'QuotaExceededError' || /quota/i.test(e?.message || '');
+    if (isQuota) {
+      try {
+        localStorage.removeItem('ejh_obras_v4');
+        tryWrite();
+        hideSaveErrorBanner();
+        return true;
+      } catch (_) {}
+    }
+    console.warn('saveStateLocal:', e?.message || e);
     showSaveErrorBanner(isQuota
       ? '⚠️ Armazenamento do navegador cheio — alterações NÃO estão sendo salvas. Abra Configurações → ☁️ Migrar fotos do diário, ou use a página de recovery.'
       : '⚠️ Falha ao salvar localmente: ' + (e?.message || 'erro desconhecido') + '. Suas alterações estão apenas em memória.');
