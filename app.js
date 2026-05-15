@@ -899,6 +899,13 @@ G.migrarFotosStorage = async () => {
     const r = await fbMigrarFotosAntigas(state, p => {
       console.log(`[Migração] ${p.migradas}/${p.total} — ${p.cur}`);
     });
+    // Remove a entrada antiga antes de gravar a menor — evita QuotaExceededError
+    // quando o storage está cheio e o setItem tentaria alocar espaço adicional
+    // antes de liberar o antigo.
+    try { localStorage.removeItem('ejh_obras_v4'); } catch (_) {}
+    _lastHash = ''; // força saveStateLocal mesmo que o hash não tenha mudado
+    saveStateLocal();
+    if (window._fbUser) { clearTimeout(_fbSaveTimer); saveToCloud(); }
     renderAtiva();
     showToast(`✅ ${r.migradas} foto(s) migradas, ${r.falhas} falha(s), ${r.jaTinha} já estavam`, 8000);
     console.log('[Migração] Resultado:', r);
@@ -1543,17 +1550,32 @@ function compactStateParaLocal(s) {
 // PERSISTENTE no topo da página (não toast efêmero) que só some quando
 // o próximo save funcionar.
 function saveStateLocal() {
-  try {
-    const compact = compactStateParaLocal(state);
-    localStorage.setItem('ejh_obras_v4', JSON.stringify(compact));
+  const compact = compactStateParaLocal(state);
+  const json = JSON.stringify(compact);
+  const tryWrite = () => {
+    localStorage.setItem('ejh_obras_v4', json);
     if (Array.isArray(state.propostas)) {
       localStorage.setItem('ejh_propostas_bak', JSON.stringify(state.propostas));
     }
+  };
+  try {
+    tryWrite();
     hideSaveErrorBanner();
     return true;
   } catch (e) {
-    console.warn('saveStateLocal:', e?.message || e);
     const isQuota = e?.name === 'QuotaExceededError' || /quota/i.test(e?.message || '');
+    if (isQuota) {
+      // Remove a entrada antiga primeiro para liberar espaço, depois regrava.
+      // Sem isso o setItem precisa alocar espaço antes de liberá-lo e falha
+      // mesmo que a nova versão fosse menor que a antiga.
+      try {
+        localStorage.removeItem('ejh_obras_v4');
+        tryWrite();
+        hideSaveErrorBanner();
+        return true;
+      } catch (_) {}
+    }
+    console.warn('saveStateLocal:', e?.message || e);
     showSaveErrorBanner(isQuota
       ? '⚠️ Armazenamento do navegador cheio — alterações NÃO estão sendo salvas. Abra Configurações → ☁️ Migrar fotos do diário, ou use a página de recovery.'
       : '⚠️ Falha ao salvar localmente: ' + (e?.message || 'erro desconhecido') + '. Suas alterações estão apenas em memória.');
