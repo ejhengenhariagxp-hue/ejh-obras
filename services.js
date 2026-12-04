@@ -65,7 +65,7 @@ export function fbLoginGoogle() {
     if (e.code === 'auth/popup-blocked') fbAuth.signInWithRedirect(p);
   });
 }
-export function fbLogout() { fbAuth?.signOut(); }
+export function fbLogout() { return fbAuth ? fbAuth.signOut() : Promise.resolve(); }
 
 // ── Firebase Storage (fotos do diário) ───────────────────────────────
 // Sobe um Blob ou File pro Storage no path usuarios/{uid}/fotos_diario/.

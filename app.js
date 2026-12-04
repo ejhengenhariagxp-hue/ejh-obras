@@ -7,7 +7,7 @@ import { fmt, fmtD, pad, safeInner, safeText, showToast, nav, setBnActive,
          toggleFab, closeFab, openLightbox, closeLightbox, showSaveIndicator } from './utils.js?v=20260501g';
 import { loadState, fbInit, fbLoginGoogle, fbLogout,
          saveIaKey, getIaKey, setIaKey,
-         fbMigrarFotosAntigas, fbSalvarSnapshot } from './services.js?v=20260515b';
+         fbMigrarFotosAntigas, fbSalvarSnapshot } from './services.js?v=20261204a';
 import { addObra, delObra, renderObras, registrarMedicaoRapida, openEditObra, salvarObra, resetFormObra, filtrarObras, limparFiltrosObras } from './modules/obras.js?v=20260516p';
 import { addOrc, delOrc, renderOrc, abrirOrcamentoObra, voltarOrcLista, renderOrcDetalhe, gerarOrcamentoComIA } from './modules/orcamento.js?v=20260501g';
 import { addCron, delCron, saveCronEdit, openCronEdit, setCronView, renderCron, renderGantt, renderCronAtivo } from './modules/cronograma.js?v=20260516m';
@@ -63,8 +63,30 @@ const DEFAULT_STATE = {
   tabelaSource:'sinapi', sinapiCatFilter:'Todos',
 };
 
+// cópia intocada: loadState pode devolver o próprio DEFAULT_STATE, que o app depois altera
+const ESTADO_INICIAL_JSON = JSON.stringify(DEFAULT_STATE);
 export let state = loadState(DEFAULT_STATE);
 window._state = state;
+
+// uid da conta dona dos dados gravados neste navegador
+const OWNER_KEY = 'ejh_owner_uid';
+const CHAVES_DADOS_LOCAIS = /^(ejh_obras_v\d|ejh_propostas_bak|rascunho_proposta|ejh_agend_|ejh_agenda_manual|ejh_rotinas|ejh_fin_backup_|ejh_ultimo_snapshot)/;
+
+function temDadosLocais() {
+  return ['obras','fin','diario','propostas','orc','cron'].some(k => Array.isArray(state[k]) && state[k].length);
+}
+
+function limparDadosLocais({ incluirChaveIA = false } = {}) {
+  clearTimeout(_fbSaveTimer); _fbSaveTimer = null;
+  try {
+    Object.keys(localStorage).filter(k => CHAVES_DADOS_LOCAIS.test(k)).forEach(k => localStorage.removeItem(k));
+    if (incluirChaveIA) localStorage.removeItem('anthropic_api_key');
+  } catch (_) {}
+  Object.keys(state).forEach(k => delete state[k]);
+  Object.assign(state, JSON.parse(ESTADO_INICIAL_JSON));
+  window._state = state;
+  _lastHash = calcHash(state);
+}
 
 function initFields() {
   // Migração legada: empreitas (plural) → empreita (singular). O módulo
@@ -1102,7 +1124,18 @@ G.abrirInfoRapida = () => {
 };
 G.abrirLogin = abrirLogin;
 G.fbLoginGoogle = fbLoginGoogle;
-G.fbLogout = fbLogout;
+G.fbLogout = async () => {
+  if (window._fbUser) {
+    clearTimeout(_fbSaveTimer); _fbSaveTimer = null;
+    const salvo = await saveToCloud();
+    if (!salvo && !confirm('Não foi possível salvar na nuvem as últimas alterações (sem internet?).\n\nSe sair agora, as alterações não sincronizadas deste aparelho serão perdidas.\n\nSair mesmo assim?')) return;
+  }
+  await fbLogout();
+  window._fbUser = null;
+  limparDadosLocais({ incluirChaveIA: true });
+  try { localStorage.removeItem(OWNER_KEY); } catch (_) {}
+  location.reload();
+};
 G.openSigModal = openSigModal;
 G.saveSig = saveSig;
 G.clearSig = clearSig;
@@ -2144,8 +2177,8 @@ function _comprimirLogoParaNuvem(dataUrl) {
 // usuarios/{uid}/diario/{id} ← cada registro com suas fotos (dataUrl)
 // Cabe ~6 fotos por diário (1MB/doc). Sem custo adicional, plano Spark.
 async function saveToCloud() {
-  if (!window._fbUser) return;
-  if (!navigator.onLine) { setSyncStatus('⚠️', 'Offline — save adiado'); return; }
+  if (!window._fbUser) return false;
+  if (!navigator.onLine) { setSyncStatus('⚠️', 'Offline — save adiado'); return false; }
   setSyncStatus('🔄', 'Salvando…');
   try {
     if (typeof firebase === 'undefined') throw new Error('Firebase não carregado');
@@ -2209,17 +2242,19 @@ async function saveToCloud() {
       showToast(`⚠️ ${oversized.length} diário(s) com fotos demais: ${oversized.join(', ')}. Reduza fotos.`, 12000);
     }
     setSyncStatus('☁✓', `Salvo ${new Date().toLocaleTimeString('pt-BR')} (${state.diario?.length || 0}d, ${mainKB}KB)`);
+    return true;
   } catch (e) {
     console.error('saveToCloud falhou:', e);
     const code = e?.code ? ` [${e.code}]` : '';
     const msg = (e?.message || 'erro desconhecido') + code;
     setSyncStatus('❌', 'Erro: ' + msg);
     showToast('❌ Salvar falhou: ' + msg, 10000);
+    return false;
   }
 }
 
 // Load do cloud — Caminho B: lê doc principal + sub-coleção de diários
-async function loadFromCloudV2() {
+async function loadFromCloudV2(localConfiavel = true) {
   if (!window._fbUser || typeof firebase === 'undefined') return state;
   const db = firebase.firestore();
   const uid = window._fbUser.uid;
@@ -2228,7 +2263,12 @@ async function loadFromCloudV2() {
     db.collection(`usuarios/${uid}/diario`).get()
   ]);
   if (!mainSnap.exists && diaSnap.empty) {
-    // Primeira vez: salva o estado local
+    // Conta nova: só envia dados locais se forem desta conta ou o usuário confirmar
+    if (!localConfiavel && temDadosLocais()) {
+      const email = window._fbUser.email || 'esta conta';
+      const importar = confirm(`Este navegador tem dados salvos (${(state.obras||[]).length} obra(s)) que não pertencem a nenhuma conta identificada.\n\nDeseja copiá-los para ${email}?\n\nOK = copiar para esta conta\nCancelar = começar com a conta vazia (recomendado se os dados não são seus)`);
+      if (!importar) limparDadosLocais({ incluirChaveIA: true });
+    }
     await saveToCloud();
     return state;
   }
@@ -2374,9 +2414,18 @@ window.addEventListener('load', () => {
       const ini  = nome.split(' ').filter(Boolean).slice(0,2).map(n=>n[0].toUpperCase()).join('');
       safeText('user-initials', ini);
       safeText('user-name', nome.split(' ')[0]);
+      let dono = null;
+      try { dono = localStorage.getItem(OWNER_KEY); } catch (_) {}
+      if (dono && dono !== user.uid) {
+        // Dados locais pertencem a outra conta: descarta antes de sincronizar
+        limparDadosLocais({ incluirChaveIA: true });
+        renderAtiva();
+      }
+      const localConfiavel = dono === user.uid;
+      try { localStorage.setItem(OWNER_KEY, user.uid); } catch (_) {}
       const localTombs = JSON.parse(JSON.stringify(state.deletedIds || {}));
       const fotosSnap = snapshotLocalFotos();
-      loadFromCloudV2().then(merged => {
+      loadFromCloudV2(localConfiavel).then(merged => {
         applyTombstones(merged, localTombs);
         restoreLocalFotos(merged, fotosSnap);
         const beforeLogin = _lastHash;
