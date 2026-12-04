@@ -126,6 +126,7 @@ const PAGE_RENDER_MAP = {
 };
 
 let _fbSaveTimer = null;
+let _apagandoConta = false;
 let _lastHash = '';
 function calcHash(s) {
   // diario inclui hash leve (id, data, desc, ocorr, qtd de fotos) — sem dataUrl
@@ -1134,6 +1135,32 @@ G.fbLogout = async () => {
   window._fbUser = null;
   limparDadosLocais({ incluirChaveIA: true });
   try { localStorage.removeItem(OWNER_KEY); } catch (_) {}
+  location.reload();
+};
+G.apagarDadosNuvemConta = async () => {
+  const u = window._fbUser;
+  if (!u) { showToast('⚠️ Entre com a conta que deseja limpar', 4000); return; }
+  if (!navigator.onLine) { showToast('⚠️ Sem internet', 4000); return; }
+  const resp = prompt(`ATENÇÃO: isto apaga PERMANENTEMENTE todos os dados da conta\n\n${u.email}\n\nna nuvem (obras, financeiro, diários, propostas…) e sai da conta. Outras contas não são afetadas.\n\nPara confirmar, digite APAGAR:`);
+  if ((resp || '').trim().toUpperCase() !== 'APAGAR') { showToast('Cancelado', 2000); return; }
+  _apagandoConta = true;
+  clearTimeout(_fbSaveTimer); _fbSaveTimer = null;
+  showToast('🗑 Apagando dados da nuvem…', 30000);
+  try {
+    const db = firebase.firestore();
+    const dia = await db.collection(`usuarios/${u.uid}/diario`).get();
+    await Promise.all(dia.docs.map(d => d.ref.delete()));
+    await db.collection('usuarios').doc(u.uid).delete();
+  } catch (e) {
+    _apagandoConta = false;
+    showToast('❌ Falha ao apagar: ' + (e?.message || e), 10000);
+    return;
+  }
+  await fbLogout();
+  window._fbUser = null;
+  limparDadosLocais({ incluirChaveIA: true });
+  try { localStorage.removeItem(OWNER_KEY); } catch (_) {}
+  alert(`Dados da conta ${u.email} apagados da nuvem.`);
   location.reload();
 };
 G.openSigModal = openSigModal;
@@ -2177,7 +2204,7 @@ function _comprimirLogoParaNuvem(dataUrl) {
 // usuarios/{uid}/diario/{id} ← cada registro com suas fotos (dataUrl)
 // Cabe ~6 fotos por diário (1MB/doc). Sem custo adicional, plano Spark.
 async function saveToCloud() {
-  if (!window._fbUser) return false;
+  if (!window._fbUser || _apagandoConta) return false;
   if (!navigator.onLine) { setSyncStatus('⚠️', 'Offline — save adiado'); return false; }
   setSyncStatus('🔄', 'Salvando…');
   try {

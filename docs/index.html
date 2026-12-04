@@ -23,7 +23,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 <!-- Main module -->
-<script type="module" src="./app.js?v=20261204a"></script>
+<script type="module" src="./app.js?v=20261204b"></script>
 <!-- SheetJS for Excel import -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <!-- Lucide icons (modern SVG icon library) -->
@@ -1617,6 +1617,14 @@
         Há <strong id="set-migrar-count">0</strong> foto(s) ainda em base64 no dispositivo. Migrar para o Firebase Storage libera espaço no navegador e evita o aviso de armazenamento cheio.
       </div>
       <button type="button" class="btn btn-outline" onclick="migrarFotosStorage()" style="color:#0891b2;border-color:#0891b2">☁️ Migrar fotos do diário</button>
+    </div>
+    <div class="divider full"></div>
+    <div class="form-group full">
+      <label style="color:#dc2626">Zona de perigo</label>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.5">
+        Apaga permanentemente todos os dados da conta logada na nuvem e sai dela. Use só para limpar uma conta que recebeu dados que não são dela.
+      </div>
+      <button type="button" class="btn btn-outline" onclick="apagarDadosNuvemConta()" style="color:#dc2626;border-color:#dc2626">🗑 Apagar dados desta conta na nuvem</button>
     </div>
   </div>
   <div class="modal-actions">
