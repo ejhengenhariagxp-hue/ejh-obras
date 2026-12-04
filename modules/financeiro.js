@@ -1530,15 +1530,6 @@ export function renderFinanceiro(state){
   // Auto-atualiza status (a_vencer/pendente) conforme as datas
   atualizarStatusVencimentos(state);
 
-  // Botão "Importar Histórico" só aparece se ainda não foi importado
-  const btnImp = document.getElementById('btn-importar-historico-ejh');
-  if (btnImp) btnImp.style.display = temFaturamentoHistoricoEJH(state) ? 'none' : '';
-  // Botões "Importar [Mês]/2026" só aparecem enquanto o override existir
-  ['2026-02','2026-03','2026-04'].forEach(mk => {
-    const btn = document.getElementById('btn-imp-' + mk);
-    if (btn) btn.style.display = temPlanilhaParaImportar(state, mk) ? '' : 'none';
-  });
-
   // KPIs do topo: ano corrente, respeitando overrides do comparativo (consistência)
   const anoAtual = String(new Date().getFullYear());
   const recAno = _recYMOv(state, anoAtual);
@@ -2153,125 +2144,6 @@ export function moverParaProximoMes(state, finId) {
   return true;
 }
 
-// ── Importação one-shot: meses históricos da planilha de NF do usuário ──
-// Substitui as receitas do mês escolhido (exceto transferências) pelas
-// entradas exatas da planilha de NF. Mantém despesas e transferências.
-// Remove o override manual após importar (passa a usar valor calculado).
-const _PLANILHA_NF_2026 = {}; // dados removidos do historico
-
-const _MES_NOME_LONGO = {
-  '01':'Janeiro','02':'Fevereiro','03':'Março','04':'Abril','05':'Maio','06':'Junho',
-  '07':'Julho','08':'Agosto','09':'Setembro','10':'Outubro','11':'Novembro','12':'Dezembro'
-};
-
-// Cria "Caixa — Em Espécie" se não existir (para importadores com espécie)
-function ensureCaixaAccount(state) {
-  const temCaixa = (state.contas || []).some(c =>
-    c.ativo !== false && (
-      (c.banco || '').toLowerCase().includes('dinheiro') ||
-      (c.banco || '').toLowerCase().includes('caixa') ||
-      (c.nome  || '').toLowerCase().includes('caixa')
-    )
-  );
-  if (temCaixa) return;
-
-  if (!Array.isArray(state.contas)) state.contas = [];
-  if (!state.counters) state.counters = {};
-  if (!state.counters.cb) state.counters.cb = 1;
-
-  state.contas.push({
-    id: 'CB-' + pad(state.counters.cb),
-    nome: 'Caixa — Em Espécie',
-    banco: 'Dinheiro / Caixinha',
-    agencia: '',
-    conta: '',
-    tipo: 'Caixa',
-    saldoInicial: 0,
-    ativo: true,
-    cor: '#fef9c3'
-  });
-  state.counters.cb++;
-}
-
-// True se o mês tem planilha cadastrada E ainda há override (= não importou)
-export function temPlanilhaParaImportar(state, mesKey) {
-  if (!_PLANILHA_NF_2026[mesKey]) return false;
-  const ov = state?.faturamentoMensal?.[mesKey];
-  return ov !== undefined && ov !== null;
-}
-
-export function importarMesPlanilha(state, mesKey) {
-  const entradas = _PLANILHA_NF_2026[mesKey];
-  if (!entradas) { showToast('⚠️ Planilha não cadastrada para ' + mesKey); return false; }
-  if (!Array.isArray(state.fin)) state.fin = [];
-
-  const aApagar = state.fin.filter(f =>
-    f.tipo === 'Receita' && f.data?.startsWith(mesKey) && !f.transferGroupId
-  );
-  const totalNovo = entradas.reduce((a,x) => a + x.valor, 0);
-  const mesNome = _MES_NOME_LONGO[mesKey.split('-')[1]] + '/' + mesKey.split('-')[0];
-  const msg = `📋 Importar ${mesNome} da Planilha\n\n` +
-              `• Apaga ${aApagar.length} receitas existentes em ${mesKey}\n` +
-              `• Cria ${entradas.length} lançamentos novos (total ${fmt(totalNovo)})\n` +
-              `• Mantém despesas e transferências do mês\n` +
-              `• Remove o override manual de ${mesNome}\n\n` +
-              `Continuar?`;
-  if (!confirm(msg)) return false;
-
-  // 0. Garante que existe conta para "Em espécie"
-  ensureCaixaAccount(state);
-
-  // 1. Remove receitas atuais do mês (exceto transferências)
-  aApagar.forEach(f => markDeleted(state, 'fin', f.id));
-  state.fin = state.fin.filter(f => !(
-    f.tipo === 'Receita' && f.data?.startsWith(mesKey) && !f.transferGroupId
-  ));
-
-  // 2. Resolve contas por nome do banco
-  const acharConta = (kw) => (state.contas || []).find(c =>
-    c.ativo !== false && (
-      (c.banco || '').toLowerCase().includes(kw) ||
-      (c.nome  || '').toLowerCase().includes(kw)
-    )
-  )?.id || '';
-  const contaNubank  = acharConta('nubank');
-  const contaSicredi = acharConta('sicredi');
-  const contaEspecie = acharConta('dinheiro') || acharConta('caixinha') || acharConta('caixa');
-
-  // 3. Cria os lançamentos
-  if (!state.counters) state.counters = {};
-  if (!state.counters.fin) state.counters.fin = 1;
-  entradas.forEach(e => {
-    let contaId = '';
-    if (e.conta === 'sicredi')      contaId = contaSicredi;
-    else if (e.conta === 'especie') contaId = contaEspecie;
-    else                            contaId = contaNubank;
-    state.fin.push({
-      id: 'FIN-' + pad(state.counters.fin),
-      tipo: 'Receita',
-      obraId: '',
-      data: e.data,
-      contaId,
-      desc: e.desc,
-      cat: e.cat,
-      status: 'pago',
-      valor: e.valor,
-      obs: e.nf ? `NF ${e.nf}` : (e.conta === 'especie' ? 'Em espécie' : ''),
-    });
-    state.counters.fin++;
-  });
-
-  // 4. Remove override (passa a usar valor calculado)
-  if (state.faturamentoMensal) delete state.faturamentoMensal[mesKey];
-
-  showToast(`✅ ${mesNome} importado: ${entradas.length} receitas (${fmt(totalNovo)})`);
-  return true;
-}
-
-// Wrappers de backwards-compat (botão antigo no HTML ainda usa)
-export function temOverrideAbril2026(state) { return temPlanilhaParaImportar(state, '2026-04'); }
-export function importarAbril2026Planilha(state) { return importarMesPlanilha(state, '2026-04'); }
-
 // ── Edição de faturamento mensal (override) ──────────────────────────
 // state.faturamentoMensal['YYYY-MM'] = valor; sobrescreve a soma calculada
 const _MESES_NOMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -2349,60 +2221,6 @@ function popularFiltrosFin(state) {
       (state.contas || []).map(c => `<option value="${c.id}">${c.nome}</option>`).join("");
     if (atual) selB.value = atual;
   }
-}
-
-// ── Importar Faturamento Histórico EJH (2016-2026) ────────────────────
-const FATURAMENTO_HISTORICO_EJH = []; // dados removidos do historico
-
-export function temFaturamentoHistoricoEJH(state) {
-  return (state.fin || []).some(f => f.cat === '📊 Faturamento Histórico');
-}
-
-export function importarFaturamentoHistoricoEJH(state) {
-  if (!Array.isArray(state.fin)) state.fin = [];
-  if (!state.counters) state.counters = {};
-  if (!state.counters.fin) state.counters.fin = 1;
-
-  if (temFaturamentoHistoricoEJH(state)) {
-    const existentes = state.fin.filter(f => f.cat === '📊 Faturamento Histórico').length;
-    if (!confirm(`⚠️ Já existem ${existentes} lançamentos com categoria "Faturamento Histórico".\n\nImportar novamente VAI DUPLICAR. Continuar mesmo assim?`)) {
-      return false;
-    }
-  }
-
-  const total = FATURAMENTO_HISTORICO_EJH.reduce((a, x) => a + x.valor, 0);
-  const totalFmt = total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const msg =
-    `IMPORTAR FATURAMENTO HISTÓRICO EJH\n\n` +
-    `• 9 lançamentos anuais (2016–2024)\n` +
-    `• 12 lançamentos mensais (2025) — R$ -\n` +
-    `• 38 lançamentos detalhados (jan–abr/2026) — R$ -\n\n` +
-    `TOTAL: ${FATURAMENTO_HISTORICO_EJH.length} lançamentos | R$ ${totalFmt}\n\n` +
-    `Estado atual: ${state.fin.length} lançamentos.\n\n` +
-    `Confirma a importação?`;
-  if (!confirm(msg)) return false;
-
-  // Backup defensivo no localStorage
-  try {
-    const backupKey = 'ejh_fin_backup_' + new Date().toISOString().replace(/[:.]/g, '-');
-    localStorage.setItem(backupKey, JSON.stringify(state.fin));
-    console.log('💾 Backup salvo:', backupKey);
-  } catch(e) { console.warn('Backup falhou:', e); }
-
-  // Insere todos de uma vez. Apenas UMA chamada a renderAtiva no wrapper de app.js
-  // dispara UM saveStateLocal + UM saveToCloud (com debounce). Evita o
-  // "Write stream exhausted" do Firestore.
-  FATURAMENTO_HISTORICO_EJH.forEach(e => {
-    state.fin.push({
-      id: 'FIN-' + pad(state.counters.fin++),
-      tipo: 'Receita', obraId: '', data: e.data,
-      desc: e.desc, cat: e.cat, status: 'pago',
-      valor: e.valor, obs: e.obs, contaId: '',
-    });
-  });
-
-  showToast(`✅ ${FATURAMENTO_HISTORICO_EJH.length} lançamentos históricos importados! Total: R$ ${totalFmt}`, 6000);
-  return true;
 }
 
 // ── EJH Life — página standalone de finanças pessoais ────────────────

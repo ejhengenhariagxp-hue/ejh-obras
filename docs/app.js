@@ -19,15 +19,14 @@ import { addFin, delFin, openEditFin, openModalFin, openModalFinPessoal, isModal
          addConta, delConta, openEditConta, abrirModalConta,
          gerarParcelas, toggleParcFin, aplicarFiltrosFin, limparFiltrosFin, auditarDuplicatasFin,
          atualizarStatusVencimentos,
-         importarFaturamentoHistoricoEJH, toggleFinSection, toggleAgendMes, toggleTodosAgend,
+         toggleFinSection, toggleAgendMes, toggleTodosAgend,
          editarFaturamentoMes, salvarFaturamentoMes, resetarFaturamentoMes,
          setResumoMes, rolarPendentesProximoMes, moverParaProximoMes,
          abrirModalTransf, addTransferencia, delTransferencia,
          addMeta, delMeta, openModalMeta, openEditMeta, addProgressoMeta,
          addDivida, delDivida, openModalDivida, openEditDivida, pagarParcelaDivida,
          atualizarTotalPagamentoDivida, confirmarPagamentoDivida,
-         importarAbril2026Planilha, importarMesPlanilha,
-         renderEjhLife, setEjhLifeFiltro, limparEjhLifeFiltros, aumentarFinLimit } from './modules/financeiro.js?v=20260514c';
+         renderEjhLife, setEjhLifeFiltro, limparEjhLifeFiltros, aumentarFinLimit } from './modules/financeiro.js?v=20261204a';
 import { addMedicao, updateMedVal, loadMedItems, printMedicao, colherAssinatura, renderMedicoes, openModalMedicao, openEditMedicao, delMedicao } from './modules/medicoes.js?v=20260505i';
 import { addEmpreita, delEmpreita, openEmpPag, addEmpPag, renderEmpreita, initSignaturePads, limparAssinatura, obterItensSelecionados, resetFormEmpreita } from './modules/empreita.js?v=20260501g';
 import { openPropProjeto, openPropObra, calcPropProjeto, calcPropostaObra,
@@ -1490,7 +1489,6 @@ G.aplicarFiltrosFin = () => { aplicarFiltrosFin(); renderAtiva(); };
 G.limparFiltrosFin = () => { limparFiltrosFin(); renderAtiva(); };
 G.auditarDuplicatasFin = () => { if (auditarDuplicatasFin(state)) renderAtiva(); };
 G.toggleHideRT = cb => { toggleHideRT(state, cb); renderAtiva(); };
-G.importarFaturamentoHistoricoEJH = () => { if(importarFaturamentoHistoricoEJH(state)) renderAtiva(); };
 G.toggleFinSection = id => toggleFinSection(id);
 G.toggleAgendMes = mesKey => toggleAgendMes(mesKey);
 G.toggleTodosAgend = () => toggleTodosAgend();
@@ -1534,20 +1532,6 @@ G.addTransferencia = () => {
 };
 G.delTransferencia = grpId => {
   if (delTransferencia(state, grpId)) {
-    saveStateLocal();
-    if (window._fbUser) clearTimeout(_fbSaveTimer), (_fbSaveTimer = setTimeout(saveToCloud, 400));
-    renderAtiva();
-  }
-};
-G.importarAbril2026Planilha = () => {
-  if (importarAbril2026Planilha(state)) {
-    saveStateLocal();
-    if (window._fbUser) clearTimeout(_fbSaveTimer), (_fbSaveTimer = setTimeout(saveToCloud, 400));
-    renderAtiva();
-  }
-};
-G.importarMesPlanilha = mesKey => {
-  if (importarMesPlanilha(state, mesKey)) {
     saveStateLocal();
     if (window._fbUser) clearTimeout(_fbSaveTimer), (_fbSaveTimer = setTimeout(saveToCloud, 400));
     renderAtiva();
