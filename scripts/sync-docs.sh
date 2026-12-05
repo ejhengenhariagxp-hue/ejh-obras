@@ -36,6 +36,9 @@ cp -v services.js docs/services.js
 cp -v utils.js docs/utils.js
 cp -v styles.css docs/styles.css
 cp -rv modules docs/
+cp -v sw.js docs/sw.js
+cp -v manifest.webmanifest docs/manifest.webmanifest
+mkdir -p docs/assets && cp -rv assets/icons docs/assets/
 
 echo ""
 echo "✓ Sincronização concluída."
