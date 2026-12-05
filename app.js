@@ -2397,6 +2397,7 @@ setInterval(() => {
 }, 60000);
 
 window.addEventListener('load', () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW:', e?.message));
   // Privacidade: oculto por padrão — só mostra se o usuário explicitamente escolheu '0'
   try {
     const priv = localStorage.getItem('ejh_privacy');
