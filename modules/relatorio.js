@@ -51,7 +51,7 @@ export function renderReport(state){
 
     ${tipo !== 'diario' ? (rtMode ? `
     <!-- KPIs (modo RT) -->
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:24px">
       <div style="background:#f0edea;border-radius:10px;padding:14px;text-align:center">
         <div style="font-size:11px;font-weight:700;color:#6b7068;text-transform:uppercase">Obras (RT)</div>
         <div style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:#1c2126">${obras.length}</div>
@@ -70,7 +70,7 @@ export function renderReport(state){
       </div>
     </div>` : `
     <!-- KPIs -->
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:24px">
       <div style="background:#f0edea;border-radius:10px;padding:14px;text-align:center">
         <div style="font-size:11px;font-weight:700;color:#6b7068;text-transform:uppercase">Obras</div>
         <div style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:#1c2126">${obras.length}</div>
@@ -146,7 +146,7 @@ export function renderReport(state){
               <div style="height:100%;width:${avg}%;background:${cor};border-radius:4px;transition:width .6s"></div>
             </div>
             ${!isRT && orcObra>0?`<!-- Financeiro da obra -->
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px">
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px">
               <div style="background:#f0edea;padding:8px;border-radius:7px;text-align:center">
                 <div style="color:#6b7068">Orçado</div><div style="font-weight:700">${fmt(orcObra)}</div>
               </div>

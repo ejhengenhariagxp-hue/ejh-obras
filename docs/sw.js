@@ -1,7 +1,7 @@
 // Service worker do EJH Obras: app instalável e abertura sem internet.
 // Arquivos do app: rede primeiro (sempre a versão publicada mais nova), cache se offline.
 // Bibliotecas de CDN (URLs com versão fixa): cache primeiro.
-const CACHE = 'ejh-obras-v1';
+const CACHE = 'ejh-obras-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/icons/icon-192.png'];
 const CDN = /^(www\.gstatic\.com|cdnjs\.cloudflare\.com|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 const TIMEOUT_REDE_MS = 5000;

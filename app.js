@@ -11,6 +11,7 @@ import { loadState, fbInit, fbLoginGoogle, fbLogout,
 import { addObra, delObra, renderObras, registrarMedicaoRapida, openEditObra, salvarObra, resetFormObra, filtrarObras, limparFiltrosObras } from './modules/obras.js?v=20260516p';
 import { addOrc, delOrc, renderOrc, abrirOrcamentoObra, voltarOrcLista, renderOrcDetalhe, gerarOrcamentoComIA } from './modules/orcamento.js?v=20260501g';
 import { addCron, delCron, saveCronEdit, openCronEdit, setCronView, renderCron, renderGantt, renderCronAtivo } from './modules/cronograma.js?v=20260516m';
+import { abrirNotas, selecionarTipoNota, salvarNota, toggleNotaFeita, delNota, renderNotas, enviarNotasClaude } from './modules/notas.js?v=20261207b';
 import { addDiario, delDiario, handleFotos, removePendingFoto, openModalDiario, openEditDiario, renderDiario, gerarDiarioComFoto, cancelarDiario, abrirDiarioObra, voltarDiarioObras, filtrarDiario } from './modules/diario.js?v=20260516d';
 import { addFin, delFin, openEditFin, openModalFin, openModalFinPessoal, isModalFinPessoal, renderFinanceiro, toggleHideRT, marcarFinPago,
          addCustoFixo, delCustoFixo, toggleCustoFixoAtivo, openEditCustoFixo, abrirModalCustoFixo,
@@ -36,7 +37,7 @@ import { openPropProjeto, openPropObra, calcPropProjeto, calcPropostaObra,
          atualizarStatusProposta, gerarObraDeProposta,
          addPropFoto, removePropFoto, renderPropFotos } from './modules/propostas.js?v=20260516a';
 import { renderTabelas, filterSinapi, setSinapiCat, setTabelaSrc, importSinapi } from './modules/sinapi.js?v=20260501g';
-import { renderReport, gerarRelatorioWpp, gerarRelatorioEmail } from './modules/relatorio.js?v=20260516n';
+import { renderReport, gerarRelatorioWpp, gerarRelatorioEmail } from './modules/relatorio.js?v=20261207a';
 import { addChecklist, renderChecklist, renderTemplatesNBR, novoChecklist } from './modules/checklist.js?v=20260501g';
 import { renderCaptura, capProcessarIA, capConfirmarTodos, capLimpar, capDescartarResultado, capToggleCard, capProcessarArquivo, capLimparWhatsApp, capSetView, renderHistoricoCaptura, renderTimelineCaptura } from './modules/captura.js?v=20260501g';
 import { novaComposicao, addInsumoComp, renderInsumosComp, calcTotalComp,
@@ -54,7 +55,7 @@ import { importExcel, importCSV, importPDF, importManual, applyMapping,
 const DEFAULT_STATE = {
   obras:[], orc:[], cron:[], diario:[], fin:[],
   medicoes:[], empreita:[], propostas:[], checklists:[], capturas:[], composicoes:[],
-  custosFixos:[], contas:[],
+  custosFixos:[], contas:[], notas:[],
   faturamentoMensal:{},
   counters:{ obra:1, orc:1, cron:1, dia:1, fin:1, med:1, emp:1, prop:1, ck:1, comp:1, cf:1, cb:1, met:1, div:1, transf:1 },
   engNome:'', engRegistro:'', engCrea:'', engSig:'',
@@ -140,7 +141,7 @@ function calcHash(s) {
   const str = JSON.stringify({obras:s.obras,orc:s.orc,cron:s.cron,fin:s.fin,
     diario: diaLite,
     medicoes:s.medicoes,empreita:s.empreita,propostas:s.propostas,
-    checklists:s.checklists,capturas:s.capturas,composicoes:s.composicoes,custosFixos:s.custosFixos,contas:s.contas,
+    checklists:s.checklists,capturas:s.capturas,composicoes:s.composicoes,custosFixos:s.custosFixos,contas:s.contas,notas:s.notas,
     engNome:s.engNome, engRegistro:s.engRegistro, empNome:s.empNome,
     relatorioRodape:s.relatorioRodape, logoLen:(s.logoData||'').length,
     faturamentoMensal:s.faturamentoMensal});
@@ -153,6 +154,7 @@ export function renderAtiva() {
   const ativa = document.querySelector('.page.active');
   const id = ativa?.id?.replace('page-','') || 'dashboard';
   try { atualizarStatusVencimentos(state); } catch(e) {}
+  try { renderNotas(state); } catch(e) {}
   // renderDashboard só roda se a página ativa for o dashboard — antes
   // era chamado em qualquer ação (digitando no Financeiro, salvando no
   // Diário, etc.), gastando ~10 filtros/reduces sobre o state pra renderizar
@@ -1353,6 +1355,14 @@ G.renderGantt = () => renderGantt(state);
 G.renderCron = () => renderCron(state);
 G.renderCronAtivo = () => renderCronAtivo(state);
 G.openModalDiario = () => openModalDiario(state);
+G.abrirNotas = tipo => abrirNotas(state, tipo);
+G.abrirMenuMobile = () => document.body.classList.add('menu-mobile-aberto');
+G.fecharMenuMobile = () => document.body.classList.remove('menu-mobile-aberto');
+G.selecionarTipoNota = selecionarTipoNota;
+G.salvarNota = () => { if (salvarNota(state)) renderAtiva(); };
+G.toggleNotaFeita = id => { if (toggleNotaFeita(state, id)) renderAtiva(); };
+G.delNota = id => { if (delNota(state, id)) renderAtiva(); };
+G.enviarNotasClaude = async tipo => { if (await enviarNotasClaude(state, tipo)) renderAtiva(); };
 G.cancelarDiario = () => cancelarDiario();
 G.addDiario = () => { if(addDiario(state)) renderAtiva(); };
 G.delDiario = id => { if(delDiario(state,id)) renderAtiva(); };
@@ -1958,7 +1968,7 @@ function applyTombstones(merged, localTombs) {
   const arrayMap = {
     obras:'obras', orc:'orc', cron:'cron', diario:'diario', fin:'fin',
     medicoes:'medicoes', empreita:'empreitas', propostas:'propostas',
-    checklists:'checklists', capturas:'capturas', composicoes:'composicoes'
+    checklists:'checklists', capturas:'capturas', composicoes:'composicoes', notas:'notas'
   };
   Object.entries(arrayMap).forEach(([tombKey, stateKey]) => {
     const dels = new Set(tombs[tombKey] || []);
@@ -2332,7 +2342,7 @@ async function loadFromCloudV2(localConfiavel = true) {
   const m = { ...state, ...main };
   // Estendido para incluir custosFixos, contas, metas, dividas (antes ficavam
   // fora do merge → cloud-replace puro, perdendo edições locais).
-  ['obras','orc','cron','fin','medicoes','empreita','propostas','checklists','capturas','composicoes','custosFixos','contas','metas','dividas']
+  ['obras','orc','cron','fin','medicoes','empreita','propostas','checklists','capturas','composicoes','custosFixos','contas','metas','dividas','notas']
     .forEach(k => { m[k] = mergeArr(state[k], main[k]); });
   // Sub-coleção é fonte da verdade do diário; mas se ainda estiver vazia,
   // cai pro main.diario (legado caminho A) pra dispositivo fresh recuperar
@@ -2397,6 +2407,9 @@ setInterval(() => {
 }, 60000);
 
 window.addEventListener('load', () => {
+  document.querySelector('.sidebar')?.addEventListener('click', e => {
+    if (e.target.closest('.nav-item, .user-btn')) G.fecharMenuMobile();
+  });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW:', e?.message));
   // Privacidade: oculto por padrão — só mostra se o usuário explicitamente escolheu '0'
   try {
@@ -2414,7 +2427,19 @@ window.addEventListener('load', () => {
     try { window.lucide.createIcons(); } catch(e) { console.warn('lucide:', e?.message); }
   }
   // Onboarding no primeiro acesso (após pequeno delay para UI montar)
-  setTimeout(() => { if (deveExibirOnboarding()) abrirOnboarding(); }, 600);
+  const acao = new URLSearchParams(location.search).get('acao');
+  if (acao) {
+    history.replaceState(null, '', location.pathname);
+    const acoes = {
+      diario:    () => G.openModalDiario(),
+      nota:      () => G.abrirNotas(),
+      propostas: () => G.nav('propostas', document.querySelector('.nav-item[onclick*="propostas"]')),
+      relatorio: () => G.nav('relatorio', document.querySelector('.nav-item[onclick*="relatorio"]')),
+    };
+    acoes[acao]?.();
+  } else {
+    setTimeout(() => { if (deveExibirOnboarding()) abrirOnboarding(); }, 600);
+  }
   fbInit(user => {
     window._fbUser = user;
     const uBar = document.getElementById('user-bar');

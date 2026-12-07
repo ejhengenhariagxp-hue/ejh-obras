@@ -24,14 +24,14 @@
 
 
 <!-- build:20260424_1930 -->
-<link rel="stylesheet" href="./styles.css?v=20260508d">
+<link rel="stylesheet" href="./styles.css?v=20261207b">
 <!-- Firebase compat -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 <!-- Main module -->
-<script type="module" src="./app.js?v=20261205a"></script>
+<script type="module" src="./app.js?v=20261207b"></script>
 <!-- SheetJS for Excel import -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <!-- Lucide icons (modern SVG icon library) -->
@@ -98,6 +98,9 @@
     </div>
     <div class="nav-item" onclick="nav('relatorio',this)">
       <span class="nav-emoji">📄</span><span>Relatório</span>
+    </div>
+    <div class="nav-item" onclick="abrirNotas()">
+      <span class="nav-emoji">🗒️</span><span>Notas</span>
     </div>
 
     <!-- GRUPO EXECUÇÃO -->
@@ -1817,6 +1820,20 @@
 </div>
 
 
+<div class="modal-bg" id="modal-notas"><div class="modal" style="max-width:600px">
+  <div class="modal-title">🗒️ Notas rápidas</div>
+  <div class="nota-tipos">
+    <button type="button" class="nota-tipo-btn active" data-tipo="lembrete" onclick="selecionarTipoNota('lembrete')">⏰ Lembrete</button>
+    <button type="button" class="nota-tipo-btn" data-tipo="melhoria" onclick="selecionarTipoNota('melhoria')">💡 Melhoria do app</button>
+  </div>
+  <textarea id="f-nota-texto" rows="3" placeholder="Escreva ou toque no 🎤 do teclado para ditar…" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();salvarNota()}"></textarea>
+  <button type="button" class="btn btn-primary nota-salvar" onclick="salvarNota()">＋ Salvar nota</button>
+  <div id="notas-lista"></div>
+  <div class="modal-actions">
+    <button class="btn btn-outline" onclick="closeModal('modal-notas')">Fechar</button>
+  </div>
+</div></div>
+
 <!-- NAVEGAÇÃO INFERIOR MOBILE -->
 <nav class="bottom-nav" id="bottom-nav">
   <button class="bn-item active" onclick="nav('dashboard',null);setBnActive(this)">
@@ -1831,10 +1848,14 @@
   <button class="bn-item" onclick="openModalDiario();setBnActive(this)">
     <span class="bn-icon">📷</span><span class="bn-label">Diário</span>
   </button>
-  <button class="bn-item" onclick="nav('orcamento',null);setBnActive(this)">
-    <span class="bn-icon">💰</span><span class="bn-label">Orçam.</span>
+  <button class="bn-item" onclick="abrirNotas()">
+    <span class="bn-icon">🗒️<span class="bn-badge" id="bn-notas-badge" style="display:none"></span></span><span class="bn-label">Notas</span>
+  </button>
+  <button class="bn-item" onclick="abrirMenuMobile()" aria-label="Abrir menu completo">
+    <span class="bn-icon">☰</span><span class="bn-label">Menu</span>
   </button>
 </nav>
+<div class="menu-mobile-fundo" onclick="fecharMenuMobile()"></div>
 
 <button class="fab" id="fab-btn" onclick="toggleFab()" title="Ações rápidas — Nova obra, despesa, diário, comunicação..." aria-label="Ações rápidas">＋</button>
 <button class="fab" id="ia-btn" style="bottom:88px;background:linear-gradient(135deg,#7c3aed,#5b21b6);font-size:22px" onclick="nav('captura',null)" title="👷 IAsô — sua IA mineira (WhatsApp/foto/email)" aria-label="IAsô">👷</button>
@@ -1842,6 +1863,7 @@
   <button class="fab-item" onclick="nav('captura',null);closeFab()" style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;font-weight:700">👷 IAsô — Chamar agora</button>
   <button class="fab-item" onclick="resetFormObra();openModal('modal-obra');closeFab()">🚧 Nova obra</button>
   <button class="fab-item" onclick="openModalDiario();closeFab()">📋 Diário rápido</button>
+  <button class="fab-item" onclick="abrirNotas();closeFab()">🗒️ Nota rápida</button>
   <button class="fab-item" onclick="openModalFin('Despesa');closeFab()">💸 Nova despesa</button>
   <button class="fab-item" onclick="openModalFin('Receita');closeFab()">💰 Nova receita</button>
   <button class="fab-item" onclick="nav('cronograma',null);closeFab()">📅 Cronograma</button>

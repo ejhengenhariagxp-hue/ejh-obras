@@ -234,7 +234,7 @@ tfoot td{background:#f5f3f0;font-weight:700;font-size:13px;padding:13px 16px;bor
 .section-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:8px}
 .section-title::before{content:'';display:inline-block;width:4px;height:16px;border-radius:2px;background:var(--blue);flex-shrink:0}
 /* MODAL */
-.modal-bg{display:none;position:fixed;inset:0;background:rgba(15,39,68,.5);backdrop-filter:blur(3px);z-index:200;align-items:center;justify-content:center;padding:20px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(15,39,68,.5);backdrop-filter:blur(3px);z-index:460;align-items:center;justify-content:center;padding:20px}
 .modal-bg.open{display:flex!important}
 .modal{background:#fff;border-radius:16px;padding:32px 36px;width:560px;max-width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:slideUp .2s ease}
 .modal-wide{width:760px}
@@ -409,7 +409,7 @@ textarea{resize:vertical;min-height:70px}
   .sidebar{display:none!important}
   .page-hdr{flex-direction:column;gap:8px;align-items:flex-start}
   .hdr-actions{width:100%;justify-content:flex-start;flex-wrap:wrap;gap:6px}
-  .hdr-actions .btn{flex:1;min-width:120px}
+  .hdr-actions .btn{flex:1 1 auto;min-width:120px}
   .page-title{font-size:20px!important}
   table{font-size:12px}
   thead th{padding:7px 8px!important;font-size:10px!important}
@@ -567,3 +567,34 @@ textarea{resize:vertical;min-height:70px}
 .ejhlife-section{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px 26px;margin-bottom:24px}
 .ejhlife-section-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--navy);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ejhlife-notice{background:#f5f3f0;border-radius:8px;padding:9px 14px;font-size:11.5px;color:var(--muted);margin-bottom:18px;border-left:3px solid var(--border)}
+
+/* Notas rápidas */
+.nota-tipos{display:flex;gap:8px;margin-bottom:10px}
+.nota-tipo-btn{flex:1;padding:10px;border:1.5px solid var(--border);border-radius:10px;background:var(--card);color:var(--muted);font-weight:600;font-size:13.5px;cursor:pointer;font-family:inherit}
+.nota-tipo-btn.active{border-color:var(--blue);background:var(--blue);color:#fff}
+#f-nota-texto{width:100%;min-height:84px;resize:vertical;font-size:15px;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;box-sizing:border-box}
+.nota-salvar{width:100%;justify-content:center;margin:8px 0 14px;padding:11px}
+.notas-vazio{color:var(--muted);font-size:13px;text-align:center;padding:18px 8px}
+.notas-grupo{margin-bottom:14px}
+.notas-grupo-hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;color:var(--navy);font-size:14px;padding:6px 0;border-bottom:1px solid var(--border);margin-bottom:6px;flex-wrap:wrap}
+.notas-cont{background:var(--border);color:var(--navy);border-radius:10px;padding:1px 8px;font-size:11.5px;margin-left:4px}
+.notas-enviar{background:#7c3aed;color:#fff;border:none}
+.nota-item{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--border)}
+.nota-item input[type=checkbox]{width:20px;height:20px;margin-top:1px;flex-shrink:0;accent-color:var(--blue)}
+.nota-texto{flex:1;min-width:0;font-size:14px;line-height:1.45;color:var(--navy);word-wrap:break-word}
+.nota-item.feita .nota-texto{text-decoration:line-through;color:var(--muted)}
+.nota-meta{font-size:11px;color:var(--muted);margin-top:3px}
+.nota-del{background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;padding:2px 6px;flex-shrink:0}
+.bn-icon{position:relative}
+.bn-badge{position:absolute;top:-4px;right:-10px;background:#dc2626;color:#fff;font-size:9.5px;font-weight:700;border-radius:8px;padding:0 5px;line-height:15px;min-width:15px;text-align:center}
+
+/* Ajustes de celular */
+.bn-item{min-width:0}
+.bn-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:600px){
+  .sidebar-tab{display:none!important}
+  .modal-bg{padding:0}
+  body.menu-mobile-aberto .sidebar{display:flex!important;transform:none!important;width:min(290px,84vw);z-index:455;box-shadow:8px 0 30px rgba(0,0,0,.35);padding-bottom:20px}
+  body.menu-mobile-aberto .menu-mobile-fundo{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:454}
+}
+.menu-mobile-fundo{display:none}
