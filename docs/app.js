@@ -136,6 +136,19 @@ async function versaoPublicada() {
   const r = await fetch('./', { cache: 'no-store' });
   return /app\.js\?v=([0-9a-z]+)/.exec(await r.text())?.[1];
 }
+let _ultimaChecagemVersao = 0;
+async function checarNovaVersao() {
+  if (!navigator.onLine || Date.now() - _ultimaChecagemVersao < 10 * 60 * 1000) return;
+  _ultimaChecagemVersao = Date.now();
+  let nova;
+  try { nova = await versaoPublicada(); } catch (_) { return; }
+  if (!nova || nova === VERSAO_APP || document.getElementById('aviso-versao')) return;
+  const el = document.createElement('button');
+  el.id = 'aviso-versao'; el.className = 'aviso-versao';
+  el.textContent = `🆕 Nova versão do app — toque para atualizar`;
+  el.onclick = () => { el.textContent = '🔄 Atualizando…'; G.atualizarApp(); };
+  document.body.appendChild(el);
+}
 let _lastHash = '';
 function calcHash(s) {
   // diario inclui hash leve (id, data, desc, ocorr, qtd de fotos) — sem dataUrl
@@ -2435,6 +2448,7 @@ window.addEventListener('load', () => {
     if (e.target.closest('.nav-item, .user-btn')) G.fecharMenuMobile();
   });
   safeText('set-versao', fmtVersao(VERSAO_APP));
+  setTimeout(checarNovaVersao, 3000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW:', e?.message));
   // Privacidade: oculto por padrão — só mostra se o usuário explicitamente escolheu '0'
   try {
@@ -2531,6 +2545,7 @@ window.addEventListener('load', () => {
 // Sync ao voltar o foco; flush ao sair (celular ↔ PC ↔ tablet)
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { flushSave(); return; }
+  checarNovaVersao();
   const now = Date.now();
   if (now - _lastVisSync < 5000) return; // debounce 5s
   _lastVisSync = now;

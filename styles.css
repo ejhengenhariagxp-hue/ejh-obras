@@ -598,3 +598,4 @@ textarea{resize:vertical;min-height:70px}
   body.menu-mobile-aberto .menu-mobile-fundo{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:454}
 }
 .menu-mobile-fundo{display:none}
+.aviso-versao{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:470;background:#2a7a50;color:#fff;border:none;border-radius:22px;padding:11px 18px;font:700 13.5px 'DM Sans',sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28);max-width:calc(100vw - 24px);cursor:pointer}

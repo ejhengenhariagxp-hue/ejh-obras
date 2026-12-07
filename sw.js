@@ -1,7 +1,7 @@
 // Service worker do EJH Obras: app instalável e abertura sem internet.
 // Arquivos do app: rede primeiro (sempre a versão publicada mais nova), cache se offline.
 // Bibliotecas de CDN (URLs com versão fixa): cache primeiro.
-const CACHE = 'ejh-obras-v3';
+const CACHE = 'ejh-obras-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/icons/icon-192.png'];
 const CDN = /^(www\.gstatic\.com|cdnjs\.cloudflare\.com|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 const TIMEOUT_REDE_MS = 5000;
@@ -26,8 +26,18 @@ function guardar(req, resp) {
   return resp;
 }
 
+// Arquivos sem ?v= (a página, o manifesto) sempre conferem com o servidor,
+// senão o cache HTTP do GitHub Pages (10 min) devolve a versão antiga.
+async function buscar(req) {
+  if (new URL(req.url).searchParams.has('v')) return fetch(req);
+  if (req.mode !== 'navigate') return fetch(req, { cache: 'no-cache' });
+  const r = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
+  if (!r.redirected) return r;
+  return new Response(await r.blob(), { status: r.status, statusText: r.statusText, headers: r.headers });
+}
+
 async function redePrimeiro(req) {
-  const rede = fetch(req).then(r => guardar(req, r));
+  const rede = buscar(req).then(r => guardar(req, r));
   rede.catch(() => {});
   const emCache = () => caches.match(req, { ignoreSearch: req.mode === 'navigate' })
     .then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
