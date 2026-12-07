@@ -31,7 +31,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 <!-- Main module -->
-<script type="module" src="./app.js?v=20261207b"></script>
+<script type="module" src="./app.js?v=20261207c"></script>
 <!-- SheetJS for Excel import -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <!-- Lucide icons (modern SVG icon library) -->
@@ -1628,6 +1628,15 @@
         Há <strong id="set-migrar-count">0</strong> foto(s) ainda em base64 no dispositivo. Migrar para o Firebase Storage libera espaço no navegador e evita o aviso de armazenamento cheio.
       </div>
       <button type="button" class="btn btn-outline" onclick="migrarFotosStorage()" style="color:#0891b2;border-color:#0891b2">☁️ Migrar fotos do diário</button>
+    </div>
+    <div class="divider full"></div>
+    <div class="form-group full">
+      <label>Versão do app</label>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span id="set-versao" style="font-weight:700;color:var(--navy)"></span>
+        <span id="set-versao-status" style="font-size:12.5px;color:var(--muted)"></span>
+      </div>
+      <button type="button" class="btn btn-outline" onclick="atualizarApp()" style="margin-top:8px">🔄 Verificar e atualizar</button>
     </div>
     <div class="divider full"></div>
     <div class="form-group full">

@@ -127,6 +127,15 @@ const PAGE_RENDER_MAP = {
 
 let _fbSaveTimer = null;
 let _apagandoConta = false;
+const VERSAO_APP = new URL(import.meta.url).searchParams.get('v') || 'dev';
+function fmtVersao(v) {
+  const m = /^(\d{4})(\d{2})(\d{2})([a-z]*)$/.exec(v || '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ' · ' + m[4] : ''}` : (v || '—');
+}
+async function versaoPublicada() {
+  const r = await fetch('./', { cache: 'no-store' });
+  return /app\.js\?v=([0-9a-z]+)/.exec(await r.text())?.[1];
+}
 let _lastHash = '';
 function calcHash(s) {
   // diario inclui hash leve (id, data, desc, ocorr, qtd de fotos) — sem dataUrl
@@ -1356,6 +1365,21 @@ G.renderCron = () => renderCron(state);
 G.renderCronAtivo = () => renderCronAtivo(state);
 G.openModalDiario = () => openModalDiario(state);
 G.abrirNotas = tipo => abrirNotas(state, tipo);
+G.atualizarApp = async () => {
+  const st = document.getElementById('set-versao-status');
+  const status = t => { if (st) st.textContent = t; };
+  if (!navigator.onLine) { status('⚠️ Sem internet — conecte e tente de novo'); return; }
+  status('🔄 Verificando…');
+  let nova;
+  try { nova = await versaoPublicada(); } catch (_) { status('❌ Não foi possível verificar'); return; }
+  if (!nova || nova === VERSAO_APP) { status('✅ Você está na versão mais nova'); return; }
+  status(`🆕 Atualizando para ${fmtVersao(nova)}…`);
+  if (window._fbUser && _fbSaveTimer) { clearTimeout(_fbSaveTimer); _fbSaveTimer = null; await saveToCloud(); }
+  // Renova o cache do navegador antes de recarregar, senão a página antiga pode voltar
+  await Promise.all(['./', './index.html'].map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
+  try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch (_) {}
+  location.reload();
+};
 G.abrirMenuMobile = () => document.body.classList.add('menu-mobile-aberto');
 G.fecharMenuMobile = () => document.body.classList.remove('menu-mobile-aberto');
 G.selecionarTipoNota = selecionarTipoNota;
@@ -2410,6 +2434,7 @@ window.addEventListener('load', () => {
   document.querySelector('.sidebar')?.addEventListener('click', e => {
     if (e.target.closest('.nav-item, .user-btn')) G.fecharMenuMobile();
   });
+  safeText('set-versao', fmtVersao(VERSAO_APP));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW:', e?.message));
   // Privacidade: oculto por padrão — só mostra se o usuário explicitamente escolheu '0'
   try {
