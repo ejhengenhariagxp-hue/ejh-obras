@@ -586,7 +586,7 @@ export function printProposta(state, id){
 
   // ── Hero "Investimento Total" — destaque premium centralizado ─────
   const heroTotalHtml = `
-    <div style="margin:26px 0 18px;padding:28px 24px;background:linear-gradient(135deg,#1c2126 0%,#2a3138 100%);border-radius:14px;text-align:center;color:#fff;box-shadow:0 4px 18px rgba(28,33,38,.18)">
+    <div class="hero-total" style="margin:26px 0 18px;padding:28px 24px;background:linear-gradient(135deg,#1c2126 0%,#2a3138 100%);border-radius:14px;text-align:center;color:#fff;box-shadow:0 4px 18px rgba(28,33,38,.18)">
       <div style="font-size:11px;font-weight:700;color:#b87333;letter-spacing:3px;text-transform:uppercase;margin-bottom:6px">Investimento Total</div>
       <div style="font-family:'Syne',sans-serif;font-size:38px;font-weight:800;color:#fff;letter-spacing:-1.5px;line-height:1.05">${fmt(total)}</div>
       ${desconto>0?`<div style="font-size:11px;color:#a8b0ba;margin-top:6px">Já com desconto de ${desconto}% aplicado</div>`:''}
@@ -605,7 +605,7 @@ export function printProposta(state, id){
     if (itensUnicos.length && itensMensais.length) {
       // Mix: separa em dois blocos
       pagamentoHtml = `
-        <div style="margin-top:16px;background:#f0f9f4;border:1.5px solid #a7f3d0;border-radius:10px;padding:16px 20px">
+        <div class="pay-bloco" style="margin-top:16px;background:#f0f9f4;border:1.5px solid #a7f3d0;border-radius:10px;padding:16px 20px">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
             <div style="font-size:22px">💳</div>
             <div style="font-weight:800;color:#064e3b;font-size:13.5px;text-transform:uppercase;letter-spacing:.5px">Condições de Pagamento</div>
@@ -623,7 +623,7 @@ export function printProposta(state, id){
         </div>`;
     } else {
       pagamentoHtml = `
-        <div style="margin-top:16px;background:#f0f9f4;border:1.5px solid #a7f3d0;border-radius:10px;padding:14px 18px;display:flex;align-items:center;gap:12px">
+        <div class="pay-bloco" style="margin-top:16px;background:#f0f9f4;border:1.5px solid #a7f3d0;border-radius:10px;padding:14px 18px;display:flex;align-items:center;gap:12px">
           <div style="font-size:22px">💳</div>
           <div style="flex:1">
             <div style="font-weight:800;color:#064e3b;font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Condições de Pagamento</div>
@@ -640,32 +640,29 @@ export function printProposta(state, id){
       <div style="font-size:12.5px;color:#1c2126;line-height:1.65;white-space:pre-line">${escapeHtml(p.metodologia)}</div>
     </div>` : '';
 
-  // ── Bloco de assinaturas (reaproveitado: vai pra pág. 2 se houver fotos, senão pág. 1) ─
-  const assinaturasHtml = `
+  // ── Aceite: assinaturas sempre juntas, no fim do documento ───────
+  const aceiteHtml = `
+    <div class="bloco aceite">
+      <div class="sec-title">✍️ Aceite da Proposta</div>
+      <p class="aceite-txt">De acordo com os serviços, valores e condições descritos nesta proposta.</p>
+      <p class="aceite-data">Guaxupé/MG, ______ de ______________________ de __________</p>
       <div class="assinaturas">
-        <div class="ass-blk"><div style="height:46px"></div><div class="ass-line">EJH Engenharia<br>${escapeHtml(engNome)}</div></div>
-        <div class="ass-blk"><div style="height:46px"></div><div class="ass-line">${escapeHtml(p.cliente||'')}<br>Contratante</div></div>
-      </div>`;
+        <div class="ass-blk"><div class="ass-espaco"></div><div class="ass-line">EJH Engenharia<br>${escapeHtml(engNome)}${state.engRegistro?`<br>${escapeHtml(state.engRegistro)}`:''}</div></div>
+        <div class="ass-blk"><div class="ass-espaco"></div><div class="ass-line">${escapeHtml(p.cliente||'')}<br>Contratante</div></div>
+      </div>
+    </div>`;
 
-  // ── Página 2 — Fotos + Entregas + Assinaturas ────────────────────
-  const fotosPage = fotos.length > 0 ? `
-    <div style="page-break-before:always;padding:52px 48px 32px">
-      <div style="text-align:center;margin-bottom:32px">
-        <div style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:#1c2126;letter-spacing:-.8px">Nossos Projetos</div>
-        <div style="font-size:12px;color:#6b7068;margin-top:6px">Referências de projetos realizados pela EJH Engenharia</div>
-        <div style="width:60px;height:3px;background:#10b981;border-radius:2px;margin:14px auto 0"></div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(${fotos.length>4?3:2},1fr);gap:14px;margin-bottom:32px">
+  // ── Nossos Projetos (fotos) — segue o fluxo, sem forçar página nova ─
+  const fotosHtml = fotos.length > 0 ? `
+    <div class="bloco fotos-sec">
+      <div class="sec-title">📷 Nossos Projetos</div>
+      <div class="sec-sub">Referências de projetos realizados pela EJH Engenharia</div>
+      <div class="fotos-grid" style="grid-template-columns:repeat(${fotos.length>4?3:2},1fr)">
         ${fotos.map(f=>`
-          <div style="text-align:center">
-            <img src="${f.dataUrl}" style="width:100%;height:190px;object-fit:cover;border-radius:8px;border:1px solid #dbd9d4;display:block">
-            ${f.legenda?`<div style="font-size:11px;color:#6b7068;margin-top:6px;font-style:italic">${escapeHtml(f.legenda)}</div>`:''}
+          <div class="foto">
+            <img src="${f.dataUrl}" alt="">
+            ${f.legenda?`<div class="foto-leg">${escapeHtml(f.legenda)}</div>`:''}
           </div>`).join('')}
-      </div>
-      ${_buildEntregasHtml(itens)}
-      ${assinaturasHtml}
-      <div style="margin-top:32px;padding-top:12px;border-top:1px solid #dbd9d4;font-size:10px;color:#94a3b8;display:flex;justify-content:space-between">
-        <span>${escapeHtml(rodape)}</span><span>${p.id} — Gerado em ${hoje}</span>
       </div>
     </div>` : '';
 
@@ -704,10 +701,31 @@ export function printProposta(state, id){
         .pay-icon{font-size:22px;flex-shrink:0}
         .val-box{background:#fef9ec;border:1.5px solid #fcd34d;border-radius:8px;padding:11px 16px;margin-top:10px;font-size:12px;color:#78350f}
         .obs-box{background:#f0f6ff;border-radius:8px;padding:12px 16px;font-size:12px;color:#1e3a5f;margin-top:10px;line-height:1.55}
-        .assinaturas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:36px}
-        .ass-blk .ass-line{border-top:1.5px solid #1c2126;padding-top:9px;font-size:12px;color:#6b7068;text-align:center}
-        .footer{margin-top:22px;padding-top:12px;border-top:1px solid #dbd9d4;font-size:10px;color:#94a3b8;display:flex;justify-content:space-between}
-        @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pg1{padding:24px 28px}}
+        .sec-title{margin-top:26px}
+        .sec-sub{font-size:11.5px;color:#6b7068;margin:6px 0 14px}
+        .bloco{margin-top:8px}
+        .fotos-grid{display:grid;gap:12px}
+        .foto img{width:100%;height:180px;object-fit:cover;border-radius:8px;border:1px solid #dbd9d4;display:block}
+        .foto-leg{font-size:10.5px;color:#6b7068;margin-top:5px;font-style:italic;text-align:center}
+        .ent-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+        .ent-card{background:#fff;border:1px solid #d1fae5;border-left:4px solid #10b981;border-radius:10px;padding:14px 16px}
+        .aceite-txt{font-size:12.5px;color:#3a3a38;margin:14px 0 6px}
+        .aceite-data{font-size:12.5px;color:#3a3a38;margin-bottom:6px}
+        .assinaturas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:8px}
+        .ass-espaco{height:64px}
+        .ass-blk .ass-line{border-top:1.5px solid #1c2126;padding-top:9px;font-size:12px;color:#6b7068;text-align:center;line-height:1.5}
+        @page{
+          size:A4;margin:14mm 13mm 17mm;
+          @bottom-left{content:"${cssStr(rodape)}";font:8pt 'DM Sans',Arial,sans-serif;color:#94a3b8;vertical-align:top;padding-top:5mm}
+          @bottom-right{content:"${cssStr(p.id)}  ·  Página " counter(page) " de " counter(pages);font:8pt 'DM Sans',Arial,sans-serif;color:#94a3b8;vertical-align:top;padding-top:5mm}
+        }
+        @media print{
+          body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+          .pg1{padding:0;max-width:none}
+          .hdr,.info-box,tr,.ent-card,.fotos-sec,.val-box,.obs-box,.aceite,.hero-total,.pay-bloco{break-inside:avoid}
+          .sec-title,.sec-sub{break-after:avoid}
+          thead{display:table-header-group}
+        }
       </style>
     </head><body>
     <div class="pg1">
@@ -743,11 +761,10 @@ export function printProposta(state, id){
       ${p.obs?`<div class="obs-box"><strong>Observações:</strong> ${escapeHtml(p.obs)}</div>`:''}
       ${p.validade?`<div class="val-box">⏰ Esta proposta tem validade de <strong>${p.validade} dias</strong> a partir da data de emissão.</div>`:''}
 
-      ${fotos.length > 0 ? '' : assinaturasHtml}
-
-      <div class="footer"><span>${escapeHtml(rodape)} — ${p.id}</span><span>Gerado em ${hoje}</span></div>
+      ${_buildEntregasHtml(itens)}
+      ${fotosHtml}
+      ${aceiteHtml}
     </div>
-    ${fotosPage}
     <script>window.onload=()=>window.print()<\/script>
     </body></html>`);
     win.document.close();
@@ -763,18 +780,20 @@ function _buildEntregasHtml(itens) {
   const relevantes = Object.entries(ENTREGAS_PROJ).filter(([k]) => ids.includes(k));
   if (!relevantes.length) return '';
   return `
-    <div style="border-top:2px solid #10b981;padding-top:26px;margin-top:8px">
-      <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:#1c2126;margin-bottom:6px;letter-spacing:-.3px">O que está incluído na proposta</div>
-      <div style="width:60px;height:3px;background:#10b981;border-radius:2px;margin-bottom:18px"></div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+    <div class="bloco">
+      <div class="sec-title">✅ O que está incluído na proposta</div>
+      <div class="ent-grid">
         ${relevantes.map(([,e]) => `
-          <div style="background:#fff;border:1px solid #d1fae5;border-left:4px solid #10b981;border-radius:10px;padding:16px 18px;box-shadow:0 1px 3px rgba(16,185,129,.06)">
-            <div style="font-family:'Syne',sans-serif;font-weight:800;color:#064e3b;font-size:13px;margin-bottom:10px;letter-spacing:-.1px">${escapeHtml(e.titulo)}</div>
-            ${e.itens.map(it=>`<div style="display:flex;align-items:flex-start;gap:8px;font-size:11.5px;color:#1c2126;margin-bottom:6px;line-height:1.45"><span style="color:#10b981;font-weight:800;flex-shrink:0;font-size:13px;line-height:1">✓</span><span>${escapeHtml(it)}</span></div>`).join('')}
+          <div class="ent-card">
+            <div style="font-family:'Syne',sans-serif;font-weight:800;color:#064e3b;font-size:12.5px;margin-bottom:9px;letter-spacing:-.1px">${escapeHtml(e.titulo)}</div>
+            ${e.itens.map(it=>`<div style="display:flex;align-items:flex-start;gap:7px;font-size:11px;color:#1c2126;margin-bottom:5px;line-height:1.4"><span style="color:#10b981;font-weight:800;flex-shrink:0;font-size:12px;line-height:1.2">✓</span><span>${escapeHtml(it)}</span></div>`).join('')}
           </div>`).join('')}
       </div>
     </div>`;
 }
+
+// Texto seguro para content:"..." do CSS (rodapé de página)
+const cssStr = v => String(v ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ').replace(/</g, '\\3C ');
 
 export function compartilharWhatsApp(state, id){
   const p=state.propostas.find(x=>x.id===id); if(!p) return;
