@@ -31,7 +31,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 <!-- Main module -->
-<script type="module" src="./app.js?v=20261210a"></script>
+<script type="module" src="./app.js?v=20261210b"></script>
 <!-- SheetJS for Excel import -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <!-- Lucide icons (modern SVG icon library) -->
@@ -1466,6 +1466,15 @@
     <div class="form-group full" id="parcela-custom-wrap" style="display:none">
       <label>Descreva a condição</label>
       <input id="f-pp-parcela-custom" placeholder="Ex: 3x de R$ 2.000,00 nos meses 1, 2 e 3">
+    </div>
+    <div class="form-group full"><label>📆 Pagamento dos serviços mensais <span style="color:var(--muted);font-weight:400;font-size:11px">(PLS, gerenciamento, acompanhamento — aparece no PDF quando houver)</span></label>
+      <input id="f-pp-cond-mensal" list="lista-cond-mensal" placeholder="Escolha uma sugestão ou escreva a sua">
+      <datalist id="lista-cond-mensal">
+        <option value="Pagamentos mensais conforme evolução da obra e liberação da Caixa.">
+        <option value="Pagamento mensal até o dia 10 de cada mês, durante o período da obra.">
+        <option value="Pagamento mensal via PIX, conforme visitas realizadas no mês.">
+        <option value="Pagamento mensal antecipado, no início de cada mês de acompanhamento.">
+      </datalist>
     </div>
   </div>
   <div class="divider"></div>

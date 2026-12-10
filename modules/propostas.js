@@ -65,6 +65,32 @@ const ENTREGAS_PROJ = {
   'PLS': { titulo: 'PLS — Planilha de Medição Caixa (com acompanhamento incluso)', itens: ['Visitas semanais no início da obra (locação, mão de obra, dúvidas iniciais)', 'Após estabilização: visitas a cada 15 dias e nas principais etapas executivas', 'Planilha de medição mensal da Caixa', 'Relatório fotográfico de execução', 'Verificação de conformidade com projeto', 'Reprogramação do cronograma quando necessário', 'Atualização de quantitativos executados', 'Acompanhamento até liberação de cada parcela', 'Suporte por WhatsApp durante toda a obra'] },
 };
 
+const COND_MENSAL_PADRAO = 'Pagamentos mensais conforme evolução da obra e liberação da Caixa.';
+const PARCELA_TEXTO = {
+  'À vista': 'À vista na assinatura do contrato',
+  '50/50': '50% na assinatura + 50% na entrega',
+  '30/40/30': '30% na assinatura + 40% na entrega parcial + 30% no final',
+  'mensal': 'Mensalmente (serviços contínuos)',
+  'por etapa': 'Por etapa entregue',
+  'Por medição': 'Por medição (boletim mensal)',
+  'Quinzenal': 'Quinzenal — empreita global',
+  'Mensal': 'Mensal — empreita global',
+  'Por etapa': 'Por etapa concluída',
+};
+
+// Preenche o select de pagamento; texto que não é uma opção vira "Personalizado"
+function _setParcelaProjeto(valor) {
+  const sel = document.getElementById('f-pp-parcela');
+  const custom = document.getElementById('f-pp-parcela-custom');
+  const wrap = document.getElementById('parcela-custom-wrap');
+  if (!sel) return;
+  const ehOpcao = [...sel.options].some(o => o.value === valor && o.value !== 'custom');
+  if (ehOpcao) { sel.value = valor; if (custom) custom.value = ''; }
+  else if (valor) { sel.value = 'custom'; if (custom) custom.value = valor; }
+  else { sel.selectedIndex = 0; if (custom) custom.value = ''; }
+  if (wrap) wrap.style.display = sel.value === 'custom' ? 'block' : 'none';
+}
+
 export function openPropProjeto(state){
   const draftStr = localStorage.getItem('rascunho_proposta');
   if (draftStr) {
@@ -86,6 +112,8 @@ export function openPropProjeto(state){
     } catch(e){}
   }
   if(document.getElementById('f-pp-id')) document.getElementById('f-pp-id').value='';
+  _setParcelaProjeto('');
+  if(document.getElementById('f-pp-cond-mensal')) document.getElementById('f-pp-cond-mensal').value = COND_MENSAL_PADRAO;
   window.modoGlobalProjeto=false;
   window.projServicos=PRECO_PROJETOS.map(p=>({...p,qtd:0,incluso:false}));
   window.projExtras=[];
@@ -386,6 +414,7 @@ export function saveProposta(state, tipo){
         metodologia:document.getElementById('f-pp-metod')?.value||'',
         fotos:[...(window.propFotos||[])],
         parcela, desconto:desc, subtotal, total:subtotal*(1-desc/100),
+        condMensal:(document.getElementById('f-pp-cond-mensal')?.value||'').trim()||COND_MENSAL_PADRAO,
         itens, data:document.getElementById('f-pp-data').value||new Date().toISOString().split('T')[0],
       };
       closeModal('modal-proposta-projeto');
@@ -478,6 +507,8 @@ export function editProposta(state, id) {
     document.getElementById('f-pp-desc').value = p.desconto || 0;
     document.getElementById('f-pp-obs').value = p.obs || '';
     if(document.getElementById('f-pp-metod')) document.getElementById('f-pp-metod').value = p.metodologia || '';
+    _setParcelaProjeto(p.parcela || '');
+    if(document.getElementById('f-pp-cond-mensal')) document.getElementById('f-pp-cond-mensal').value = p.condMensal || COND_MENSAL_PADRAO;
     window.propFotos = [...(p.fotos || [])];
     setTimeout(() => renderPropFotos(), 50);
 
@@ -505,6 +536,8 @@ export function editProposta(state, id) {
     document.getElementById('f-po-escopo').value = p.escopo || '';
     if (document.getElementById('f-po-tipo')) document.getElementById('f-po-tipo').value = p.tipoObra || 'obra';
     if(document.getElementById('f-po-metod')) document.getElementById('f-po-metod').value = p.metodologia || '';
+    const selObra = document.getElementById('f-po-parcela');
+    if (selObra) { selObra.value = p.parcela || ''; if (selObra.selectedIndex < 0) selObra.selectedIndex = 0; }
     window.propFotos = [...(p.fotos || [])];
     setTimeout(() => renderPropFotos(), 50);
 
@@ -613,11 +646,11 @@ export function printProposta(state, id){
           <div style="display:grid;gap:10px">
             <div style="background:#fff;border-radius:8px;padding:10px 14px;border-left:3px solid #10b981">
               <div style="font-size:10.5px;font-weight:700;color:#065f46;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">Serviços únicos · ${fmt(totalUnico)}</div>
-              <div style="font-size:12.5px;color:#1c2126">${escapeHtml(p.parcela)}</div>
+              <div style="font-size:12.5px;color:#1c2126">${escapeHtml(PARCELA_TEXTO[p.parcela] || p.parcela)}</div>
             </div>
             <div style="background:#fff;border-radius:8px;padding:10px 14px;border-left:3px solid #0891b2">
               <div style="font-size:10.5px;font-weight:700;color:#0c4a6e;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">Serviços mensais · ${fmt(totalMensal)} ${valorMensalUnit?`(${fmt(valorMensalUnit)}/mês)`:''}</div>
-              <div style="font-size:12.5px;color:#1c2126">Pagamentos mensais conforme evolução da obra e liberação da Caixa.</div>
+              <div style="font-size:12.5px;color:#1c2126">${escapeHtml(p.condMensal || COND_MENSAL_PADRAO)}</div>
             </div>
           </div>
         </div>`;
@@ -627,7 +660,7 @@ export function printProposta(state, id){
           <div style="font-size:22px">💳</div>
           <div style="flex:1">
             <div style="font-weight:800;color:#064e3b;font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Condições de Pagamento</div>
-            <div style="font-size:12.5px;color:#1c2126">${escapeHtml(p.parcela)}</div>
+            <div style="font-size:12.5px;color:#1c2126">${escapeHtml(PARCELA_TEXTO[p.parcela] || p.parcela)}</div>
           </div>
         </div>`;
     }
