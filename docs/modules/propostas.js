@@ -926,9 +926,48 @@ const _diasDesde = iso => { const d = _dia(iso); return d ? Math.floor((Date.now
 const _dataFechamento = p => String(p.statusEm || p.data || '').slice(0, 10);
 const _aberta = p => !p.status || p.status === 'em_negociacao' || p.status === 'em_revisao';
 
+const _mesKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const _rot = key => { const [y, m] = key.split('-'); return `${MESES_CURTOS[+m - 1]}/${y.slice(2)}`; };
+const _arred500 = v => Math.max(500, Math.round(v / 500) * 500);
+
+// Valores fechados por mês (pela data de fechamento) e referências para a meta
+function _referenciasMeta(ps) {
+  const hoje = new Date();
+  const porMes = {};
+  ps.filter(p => p.status === 'fechado').forEach(p => {
+    const k = _dataFechamento(p).slice(0, 7);
+    if (k) porMes[k] = (porMes[k] || 0) + (+p.total || 0);
+  });
+  const mesAtras = n => _mesKey(new Date(hoje.getFullYear(), hoje.getMonth() - n, 1));
+  const anterior = { key: mesAtras(1), valor: porMes[mesAtras(1)] || 0 };
+  const media3 = [1, 2, 3].reduce((a, n) => a + (porMes[mesAtras(n)] || 0), 0) / 3;
+  let recorde = { key: '', valor: 0 };
+  for (let n = 1; n <= 12; n++) { const k = mesAtras(n); if ((porMes[k] || 0) > recorde.valor) recorde = { key: k, valor: porMes[k] }; }
+  const atual = porMes[_mesKey(hoje)] || 0;
+  const diaHoje = hoje.getDate(), diasMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  const projecao = diaHoje >= 3 ? atual / diaHoje * diasMes : 0;
+  return { anterior, media3, recorde, atual, projecao };
+}
+
+function _sugestoesMeta(ref, metaAtual) {
+  const base = ref.media3 || ref.anterior.valor;
+  if (!base && !ref.recorde.valor) return '';
+  const ops = [];
+  if (base) {
+    ops.push({ v: _arred500(base), rot: 'Manter a média' });
+    ops.push({ v: _arred500(base * 1.1), rot: 'Crescer 10%' });
+    ops.push({ v: _arred500(base * 1.2), rot: 'Crescer 20%' });
+  }
+  if (ref.recorde.valor) ops.push({ v: _arred500(ref.recorde.valor * 1.05), rot: 'Romper o recorde' });
+  const unicos = ops.filter((o, i) => ops.findIndex(x => x.v === o.v) === i);
+  return `<div class="pi-sug-tit">${metaAtual ? 'Trocar meta' : 'Escolha uma meta'}</div>
+    <div class="pi-sug">${unicos.map(o => `<button class="pi-chip${o.v === metaAtual ? ' ativo' : ''}" onclick="definirMetaPropostas(${o.v})"><span>${o.rot}</span><strong>${fmt(o.v)}</strong></button>`).join('')}
+      <button class="pi-chip" onclick="definirMetaPropostas()"><span>Outro valor</span><strong>✏️</strong></button></div>`;
+}
+
 function _cardMeta(state, ps) {
   const hoje = new Date();
-  const mesKey = hoje.toISOString().slice(0, 7);
+  const mesKey = _mesKey(hoje);
   const meta = +(state.metaPropostas && state.metaPropostas.valorMes) || 0;
   const fechadas = ps.filter(p => p.status === 'fechado');
   const perdidas = ps.filter(p => p.status === 'nao_fechou');
@@ -941,27 +980,48 @@ function _cardMeta(state, ps) {
   const valorAberto = ps.filter(_aberta).reduce((a, p) => a + (+p.total || 0), 0);
   const diasRestantes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate() - hoje.getDate();
   const nomeMes = MESES_LONGOS[hoje.getMonth()];
+  const ref = _referenciasMeta(ps);
+
+  const linhas = [
+    { rot: `Mês anterior (${_rot(ref.anterior.key)})`, v: ref.anterior.valor },
+    { rot: 'Média dos últimos 3 meses', v: ref.media3 },
+    { rot: ref.recorde.key ? `Recorde (${_rot(ref.recorde.key)}) — barreira a romper` : 'Recorde dos últimos 12 meses', v: ref.recorde.valor },
+    ...(ref.projecao ? [{ rot: 'Projeção deste mês no ritmo atual', v: ref.projecao, proj: true }] : []),
+  ];
+  const escala = Math.max(meta, valorMes, ...linhas.map(l => l.v), 1);
+  const refsHtml = `<div class="pi-refs">
+      ${linhas.map(l => `<div class="pi-ref${l.proj ? ' proj' : ''}">
+        <span class="pi-ref-rot">${l.rot}</span>
+        <span class="pi-ref-trilho"><span style="width:${l.v ? Math.max(2, l.v / escala * 100) : 0}%"></span>${meta ? `<i style="left:${meta / escala * 100}%" title="Meta"></i>` : ''}</span>
+        <span class="pi-ref-val">${fmt(l.v)}</span>
+      </div>`).join('')}
+    </div>`;
 
   if (!meta) {
     return `<div class="pi-card">
       <div class="pi-tit">🎯 Meta do mês</div>
-      <p class="pi-txt">Defina quanto você quer fechar por mês em propostas. O painel mostra o progresso e calcula quantas propostas ainda precisa enviar, com base no seu histórico.</p>
-      <button class="btn btn-primary btn-sm" onclick="definirMetaPropostas()">🎯 Definir meta</button>
+      <p class="pi-txt">Seu histórico de propostas fechadas:</p>
+      ${refsHtml}
+      ${_sugestoesMeta(ref, 0) || `<button class="btn btn-primary btn-sm" onclick="definirMetaPropostas()">🎯 Definir meta</button>`}
     </div>`;
   }
   const pct = Math.min(100, Math.round(valorMes / meta * 100));
   const falta = Math.max(0, meta - valorMes);
   const precisaFechar = falta && ticket ? Math.ceil(falta / ticket) : 0;
   const precisaEnviar = precisaFechar && taxa ? Math.ceil(precisaFechar / taxa) : 0;
+  const vsMedia = ref.media3 ? Math.round((meta / ref.media3 - 1) * 100) : null;
   return `<div class="pi-card">
-    <div class="pi-tit">🎯 Meta de ${nomeMes} <button class="pi-link" onclick="definirMetaPropostas()">alterar</button></div>
-    <div class="pi-meta-val"><strong>${fmt(valorMes)}</strong> de ${fmt(meta)}</div>
+    <div class="pi-tit">🎯 Meta de ${nomeMes}</div>
+    <div class="pi-meta-val"><strong>${fmt(valorMes)}</strong> de ${fmt(meta)}${vsMedia !== null ? ` <span class="pi-vs">(${vsMedia >= 0 ? '+' : ''}${vsMedia}% vs média de 3 meses)</span>` : ''}</div>
     <div class="pi-barra" role="img" aria-label="${pct}% da meta"><div style="width:${pct}%;background:${COR_FECHOU}"></div></div>
     <div class="pi-sub">${pct}% · ${fechMes.length} fechada${fechMes.length !== 1 ? 's' : ''} e ${enviadasMes} enviada${enviadasMes !== 1 ? 's' : ''} este mês · faltam ${diasRestantes} dia${diasRestantes !== 1 ? 's' : ''}</div>
-    ${falta ? `<p class="pi-txt">Faltam <strong>${fmt(falta)}</strong>.${precisaFechar ? ` Com seu ticket médio de ${fmt(ticket)}, são cerca de <strong>${precisaFechar} proposta${precisaFechar !== 1 ? 's' : ''} fechada${precisaFechar !== 1 ? 's' : ''}</strong>${precisaEnviar ? ` — pela sua taxa de fechamento de ${Math.round(taxa * 100)}%, envie umas <strong>${precisaEnviar}</strong>` : ''}.` : ''}</p>
+    ${falta ? `<p class="pi-txt">Faltam <strong>${fmt(falta)}</strong>.${precisaFechar ? ` Com seu ticket médio de ${fmt(ticket)}, são cerca de <strong>${precisaFechar} proposta${precisaFechar !== 1 ? 's' : ''} fechada${precisaFechar !== 1 ? 's' : ''}</strong>${precisaEnviar ? ` — pela sua taxa de fechamento de ${Math.round(taxa * 100)}%, envie umas <strong>${precisaEnviar}</strong>` : ''}.` : ''}${ref.projecao ? (ref.projecao >= meta ? ' No ritmo atual, você bate a meta. 👍' : ` No ritmo atual, o mês fecha em ${fmt(ref.projecao)}.`) : ''}</p>
     ${valorAberto && taxa ? `<p class="pi-txt">Você tem ${fmt(valorAberto)} em negociação; pelo seu histórico, cerca de <strong>${fmt(valorAberto * taxa)}</strong> devem fechar. Cobrar as propostas paradas (Follow-up) ajuda a puxar esse valor.</p>` : ''}`
-    : `<p class="pi-txt pi-ok">🎉 Meta do mês batida!</p>`}
-    <div class="pi-nota">Taxa de fechamento = fechadas ÷ (fechadas + não fechou). Ticket médio das propostas fechadas.</div>
+    : `<p class="pi-txt pi-ok">🎉 Meta do mês batida!${ref.recorde.valor && valorMes > ref.recorde.valor ? ' E é o seu novo recorde!' : ''}</p>`}
+    <div class="pi-sub-tit">Referências</div>
+    ${refsHtml}
+    ${_sugestoesMeta(ref, meta)}
+    <div class="pi-nota">Fechado no mês da data de fechamento (propostas antigas: data da proposta). Taxa = fechadas ÷ (fechadas + não fechou). Traço = meta.</div>
   </div>`;
 }
 
@@ -1075,12 +1135,15 @@ function _renderPropInsights(state, ps) {
   return `<div class="pi-grid">${_cardMeta(state, ps)}${_cardFollowup(state, ps)}${_cardMotivos(ps)}${_cardEvolucao(ps)}</div>`;
 }
 
-export function definirMetaPropostas(state) {
+export function definirMetaPropostas(state, valor) {
   const atual = +(state.metaPropostas && state.metaPropostas.valorMes) || 0;
-  const r = prompt('Meta de valor fechado por mês em propostas (R$):\n\nEx.: 20000', atual ? String(atual) : '');
-  if (r === null) return false;
-  const limpo = r.replace(/[^\d,]/g, '').replace(',', '.');
-  const v = Math.round(+limpo || 0);
+  let v;
+  if (valor !== undefined) v = Math.round(+valor || 0);
+  else {
+    const r = prompt('Meta de valor fechado por mês em propostas (R$):\n\nEx.: 20000  (deixe vazio para remover)', atual ? String(atual) : '');
+    if (r === null) return false;
+    v = Math.round(+r.replace(/[^\d,]/g, '').replace(',', '.') || 0);
+  }
   state.metaPropostas = { ...(state.metaPropostas || {}), valorMes: v };
   showToast(v ? `🎯 Meta definida: ${fmt(v)} por mês` : 'Meta removida', 2500);
   return true;
@@ -1094,14 +1157,34 @@ export function marcarFollowup(state, id) {
   return true;
 }
 
+// "EBER ALVARENGA" -> "Eber Alvarenga" (de/da/do ficam minúsculos)
+const _nomeProprio = t => String(t || '').trim().toLowerCase()
+  .replace(/(^|[\s'’-])(\p{L})/gu, (m, a, l) => a + l.toUpperCase())
+  .replace(/\s(De|Da|Do|Das|Dos|E)(?=\s)/g, m => m.toLowerCase());
+
+// "Projeto de Construção Residencial em Guaxupé-MG" -> "ao projeto de construção residencial em Guaxupé-MG"
+const _COMUNS = new Set(['projeto','projetos','construção','residencial','residência','reforma','ampliação','casa','comercial','galpão','obra','edifício','prédio','regularização','acompanhamento','técnico','unifamiliar','multifamiliar','arquitetônico','estrutural','elétrico','hidrossanitário','de','da','do','das','dos','em','e','para','com','sobrado','loja','barracão']);
+const _FEMININOS = new Set(['construção','residência','reforma','ampliação','casa','obra','regularização','loja','edificação']);
+function _referenteA(empreend) {
+  const t = String(empreend || '').trim();
+  if (!t) return '';
+  const palavras = t.split(/\s+/).map(w => _COMUNS.has(w.toLowerCase()) ? w.toLowerCase() : w);
+  const primeira = palavras[0].toLowerCase();
+  if (!_COMUNS.has(primeira)) return 'a ' + t;
+  return (_FEMININOS.has(primeira) ? 'à ' : 'ao ') + palavras.join(' ');
+}
+
 export function followupWhatsApp(state, id) {
   const p = state.propostas.find(x => x.id === id);
   if (!p) return false;
-  const nome = (p.cliente || '').split('/')[0].trim() || 'tudo bem';
-  const assunto = p.empreend ? ` (${p.empreend})` : '';
-  const msg = `Olá, ${nome}! Tudo bem? Passando para saber se você conseguiu analisar a proposta ${p.id}${assunto} que enviei. ` +
-    `Fico à disposição para tirar dúvidas ou ajustar o que for preciso, inclusive condições de pagamento.` +
-    (state.engNome ? `\n\n${state.engNome} — EJH Engenharia` : '\n\nEJH Engenharia');
+  const nome = (p.cliente || '').split('/')[0].trim();
+  const ref = _referenteA(p.empreend);
+  const eng = _nomeProprio(state.engNome);
+  const msg = `Olá${nome ? ', ' + nome : ''}! Tudo bem?\n\n` +
+    `Passando para saber se você conseguiu analisar a proposta ${p.id}${ref ? ', referente ' + ref : ''}.\n\n` +
+    `Gostaria de saber se podemos avançar com a contratação e iniciar o planejamento dos serviços. ` +
+    `Caso tenha alguma dúvida sobre a proposta ou as condições de contratação, estou à disposição para conversarmos.\n` +
+    (eng ? `*Engenheiro ${eng}*\n` : '') + `*EJH Engenharia*`;
   window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank', 'noopener');
   p.followupEm = new Date().toISOString();
   return true;

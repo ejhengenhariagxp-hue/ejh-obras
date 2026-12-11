@@ -36,7 +36,7 @@ import { openPropProjeto, openPropObra, calcPropProjeto, calcPropostaObra,
          addProjServico, addProjExtra, toggleModoGlobal, renderPropostas,
          atualizarStatusProposta, gerarObraDeProposta,
          definirMetaPropostas, marcarFollowup, followupWhatsApp, abrirMotivoPerda, classificarPerdas, salvarMotivoPerda, pularMotivoPerda, alternarFollowupTodos,
-         addPropFoto, removePropFoto, renderPropFotos } from './modules/propostas.js?v=20261211b';
+         addPropFoto, removePropFoto, renderPropFotos } from './modules/propostas.js?v=20261211c';
 import { renderTabelas, filterSinapi, setSinapiCat, setTabelaSrc, importSinapi } from './modules/sinapi.js?v=20260501g';
 import { renderReport, gerarRelatorioWpp, gerarRelatorioEmail } from './modules/relatorio.js?v=20261207a';
 import { addChecklist, renderChecklist, renderTemplatesNBR, novoChecklist } from './modules/checklist.js?v=20260501g';
@@ -1633,7 +1633,7 @@ G.addProjServico = a => addProjServico(state,a);
 G.addProjExtra = () => addProjExtra(state);
 G.toggleModoGlobal = () => toggleModoGlobal(state);
 G.atualizarStatusProposta = (id, novoStatus) => { if(atualizarStatusProposta(state, id, novoStatus)) renderAtiva(); };
-G.definirMetaPropostas = () => { if (definirMetaPropostas(state)) renderAtiva(); };
+G.definirMetaPropostas = valor => { if (definirMetaPropostas(state, valor)) renderAtiva(); };
 G.marcarFollowup = id => { if (marcarFollowup(state, id)) renderAtiva(); };
 G.followupWhatsApp = id => { if (followupWhatsApp(state, id)) renderAtiva(); };
 G.classificarPerdas = () => classificarPerdas(state);
