@@ -35,7 +35,8 @@ import { openPropProjeto, openPropObra, calcPropProjeto, calcPropostaObra,
          colherAssinaturaProposta, importFromOrcamento, addObraItem,
          addProjServico, addProjExtra, toggleModoGlobal, renderPropostas,
          atualizarStatusProposta, gerarObraDeProposta,
-         addPropFoto, removePropFoto, renderPropFotos } from './modules/propostas.js?v=20261210c';
+         definirMetaPropostas, marcarFollowup, followupWhatsApp, abrirMotivoPerda, classificarPerdas, salvarMotivoPerda, pularMotivoPerda, alternarFollowupTodos,
+         addPropFoto, removePropFoto, renderPropFotos } from './modules/propostas.js?v=20261211b';
 import { renderTabelas, filterSinapi, setSinapiCat, setTabelaSrc, importSinapi } from './modules/sinapi.js?v=20260501g';
 import { renderReport, gerarRelatorioWpp, gerarRelatorioEmail } from './modules/relatorio.js?v=20261207a';
 import { addChecklist, renderChecklist, renderTemplatesNBR, novoChecklist } from './modules/checklist.js?v=20260501g';
@@ -163,7 +164,7 @@ function calcHash(s) {
   const str = JSON.stringify({obras:s.obras,orc:s.orc,cron:s.cron,fin:s.fin,
     diario: diaLite,
     medicoes:s.medicoes,empreita:s.empreita,propostas:s.propostas,
-    checklists:s.checklists,capturas:s.capturas,composicoes:s.composicoes,custosFixos:s.custosFixos,contas:s.contas,notas:s.notas,
+    checklists:s.checklists,capturas:s.capturas,composicoes:s.composicoes,custosFixos:s.custosFixos,contas:s.contas,notas:s.notas,metaPropostas:s.metaPropostas,
     engNome:s.engNome, engRegistro:s.engRegistro, empNome:s.empNome,
     relatorioRodape:s.relatorioRodape, logoLen:(s.logoData||'').length,
     faturamentoMensal:s.faturamentoMensal});
@@ -1632,6 +1633,14 @@ G.addProjServico = a => addProjServico(state,a);
 G.addProjExtra = () => addProjExtra(state);
 G.toggleModoGlobal = () => toggleModoGlobal(state);
 G.atualizarStatusProposta = (id, novoStatus) => { if(atualizarStatusProposta(state, id, novoStatus)) renderAtiva(); };
+G.definirMetaPropostas = () => { if (definirMetaPropostas(state)) renderAtiva(); };
+G.marcarFollowup = id => { if (marcarFollowup(state, id)) renderAtiva(); };
+G.followupWhatsApp = id => { if (followupWhatsApp(state, id)) renderAtiva(); };
+G.classificarPerdas = () => classificarPerdas(state);
+G.abrirMotivoPerdaProposta = id => abrirMotivoPerda(state, [id]);
+G.salvarMotivoPerda = motivo => { if (salvarMotivoPerda(state, motivo)) renderAtiva(); };
+G.pularMotivoPerda = () => pularMotivoPerda(state);
+G.alternarFollowupTodos = () => { alternarFollowupTodos(); renderAtiva(); };
 G.gerarObraDeProposta = id => { if(gerarObraDeProposta(state, id)) renderAtiva(); };
 G.addPropFoto = input => { addPropFoto(input); };
 G.removePropFoto = idx => { removePropFoto(idx); renderPropFotos(); };

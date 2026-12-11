@@ -904,6 +904,258 @@ export function toggleModoGlobal(state){
   showToast(window.modoGlobalProjeto?'💰 Modo Valor Global — defina o preço total de cada serviço':'📐 Modo Por Unidade — quantidade × preço unitário');
 }
 
+
+// ── Análise para fechar mais: metas, follow-up, motivos de perda, evolução ──
+const COR_FECHOU = '#1b7f5f', COR_PERDEU = '#f08a4b', COR_ABERTO = '#4a78c2';
+const DIAS_FOLLOWUP = 7;
+const MESES_CURTOS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MESES_LONGOS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const MOTIVOS_PERDA = {
+  preco:         { icone: '💰', label: 'Preço acima do esperado',        dica: 'Ofereça parcelamento maior ou separe em etapas (ex.: arquitetônico agora, complementares depois).' },
+  sem_retorno:   { icone: '📵', label: 'Cliente não deu retorno',        dica: 'Faça o follow-up em até 7 dias após enviar — a maioria fecha no segundo contato.' },
+  concorrente:   { icone: '🤝', label: 'Fechou com outro profissional',  dica: 'Reforce diferenciais na carta: ART, acompanhamento, prazo e as fotos de obras entregues.' },
+  desistiu:      { icone: '⏸️', label: 'Desistiu ou adiou a obra',       dica: 'Mantenha contato: marque para retomar em 60–90 dias.' },
+  financiamento: { icone: '🏦', label: 'Financiamento não aprovado',     dica: 'Ajude o cliente na simulação da Caixa antes de enviar a proposta completa.' },
+  prazo:         { icone: '⏱️', label: 'Prazo de entrega',               dica: 'Ofereça entregas parciais (ex.: aprovação na prefeitura primeiro).' },
+  escopo:        { icone: '📋', label: 'Precisava de outro serviço',     dica: 'Confirme o escopo numa conversa rápida antes de montar a proposta.' },
+  outro:         { icone: '✏️', label: 'Outro motivo',                   dica: '' },
+};
+
+const _dia = iso => iso ? new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso) : null;
+const _diasDesde = iso => { const d = _dia(iso); return d ? Math.floor((Date.now() - d) / 864e5) : 9999; };
+const _dataFechamento = p => String(p.statusEm || p.data || '').slice(0, 10);
+const _aberta = p => !p.status || p.status === 'em_negociacao' || p.status === 'em_revisao';
+
+function _cardMeta(state, ps) {
+  const hoje = new Date();
+  const mesKey = hoje.toISOString().slice(0, 7);
+  const meta = +(state.metaPropostas && state.metaPropostas.valorMes) || 0;
+  const fechadas = ps.filter(p => p.status === 'fechado');
+  const perdidas = ps.filter(p => p.status === 'nao_fechou');
+  const fechMes = fechadas.filter(p => _dataFechamento(p).startsWith(mesKey));
+  const valorMes = fechMes.reduce((a, p) => a + (+p.total || 0), 0);
+  const enviadasMes = ps.filter(p => String(p.data || '').startsWith(mesKey)).length;
+  const decididas = fechadas.length + perdidas.length;
+  const taxa = decididas ? fechadas.length / decididas : 0;
+  const ticket = fechadas.length ? fechadas.reduce((a, p) => a + (+p.total || 0), 0) / fechadas.length : 0;
+  const valorAberto = ps.filter(_aberta).reduce((a, p) => a + (+p.total || 0), 0);
+  const diasRestantes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate() - hoje.getDate();
+  const nomeMes = MESES_LONGOS[hoje.getMonth()];
+
+  if (!meta) {
+    return `<div class="pi-card">
+      <div class="pi-tit">🎯 Meta do mês</div>
+      <p class="pi-txt">Defina quanto você quer fechar por mês em propostas. O painel mostra o progresso e calcula quantas propostas ainda precisa enviar, com base no seu histórico.</p>
+      <button class="btn btn-primary btn-sm" onclick="definirMetaPropostas()">🎯 Definir meta</button>
+    </div>`;
+  }
+  const pct = Math.min(100, Math.round(valorMes / meta * 100));
+  const falta = Math.max(0, meta - valorMes);
+  const precisaFechar = falta && ticket ? Math.ceil(falta / ticket) : 0;
+  const precisaEnviar = precisaFechar && taxa ? Math.ceil(precisaFechar / taxa) : 0;
+  return `<div class="pi-card">
+    <div class="pi-tit">🎯 Meta de ${nomeMes} <button class="pi-link" onclick="definirMetaPropostas()">alterar</button></div>
+    <div class="pi-meta-val"><strong>${fmt(valorMes)}</strong> de ${fmt(meta)}</div>
+    <div class="pi-barra" role="img" aria-label="${pct}% da meta"><div style="width:${pct}%;background:${COR_FECHOU}"></div></div>
+    <div class="pi-sub">${pct}% · ${fechMes.length} fechada${fechMes.length !== 1 ? 's' : ''} e ${enviadasMes} enviada${enviadasMes !== 1 ? 's' : ''} este mês · faltam ${diasRestantes} dia${diasRestantes !== 1 ? 's' : ''}</div>
+    ${falta ? `<p class="pi-txt">Faltam <strong>${fmt(falta)}</strong>.${precisaFechar ? ` Com seu ticket médio de ${fmt(ticket)}, são cerca de <strong>${precisaFechar} proposta${precisaFechar !== 1 ? 's' : ''} fechada${precisaFechar !== 1 ? 's' : ''}</strong>${precisaEnviar ? ` — pela sua taxa de fechamento de ${Math.round(taxa * 100)}%, envie umas <strong>${precisaEnviar}</strong>` : ''}.` : ''}</p>
+    ${valorAberto && taxa ? `<p class="pi-txt">Você tem ${fmt(valorAberto)} em negociação; pelo seu histórico, cerca de <strong>${fmt(valorAberto * taxa)}</strong> devem fechar. Cobrar as propostas paradas (Follow-up) ajuda a puxar esse valor.</p>` : ''}`
+    : `<p class="pi-txt pi-ok">🎉 Meta do mês batida!</p>`}
+    <div class="pi-nota">Taxa de fechamento = fechadas ÷ (fechadas + não fechou). Ticket médio das propostas fechadas.</div>
+  </div>`;
+}
+
+let _fuTodos = false;
+export function alternarFollowupTodos() { _fuTodos = !_fuTodos; }
+
+function _cardFollowup(state, ps) {
+  const lista = ps.filter(_aberta)
+    .map(p => ({ p, dias: _diasDesde(p.followupEm || p.statusEm || p.data) }))
+    .filter(x => x.dias >= DIAS_FOLLOWUP)
+    .sort((a, b) => b.dias - a.dias);
+  if (!lista.length) {
+    return `<div class="pi-card"><div class="pi-tit">📞 Follow-up</div>
+      <p class="pi-txt pi-ok">✅ Nenhuma proposta parada. Todas em negociação tiveram contato nos últimos ${DIAS_FOLLOWUP} dias.</p></div>`;
+  }
+  const valor = lista.reduce((a, x) => a + (+x.p.total || 0), 0);
+  return `<div class="pi-card">
+    <div class="pi-tit">📞 Follow-up <span class="pi-cont">${lista.length}</span></div>
+    <p class="pi-txt">Propostas em negociação sem contato há ${DIAS_FOLLOWUP}+ dias · ${fmt(valor)} parados.</p>
+    <div class="pi-fu-lista">
+      ${(_fuTodos ? lista : lista.slice(0, 6)).map(({ p, dias }) => `
+        <div class="pi-fu">
+          <div class="pi-fu-info">
+            <div class="pi-fu-nome">${escapeHtml(p.cliente || '—')}</div>
+            <div class="pi-fu-det">${fmt(+p.total || 0)} · parada há ${dias} dias${p.followupEm ? ' (último contato)' : ''}</div>
+          </div>
+          <button class="btn btn-sm pi-wpp" onclick="followupWhatsApp('${p.id}')" title="Abrir WhatsApp com mensagem pronta">💬 Cobrar</button>
+          <button class="btn btn-outline btn-sm" onclick="marcarFollowup('${p.id}')" title="Registrar que já fiz contato">✓ Contatei</button>
+          <button class="btn btn-outline btn-sm pi-perdeu" onclick="atualizarStatusProposta('${p.id}','nao_fechou')" title="Marcar como Não fechou" aria-label="Marcar como não fechou">❌</button>
+        </div>`).join('')}
+    </div>
+    ${lista.length > 6 ? `<button class="pi-link pi-ver" onclick="alternarFollowupTodos()">${_fuTodos ? 'Mostrar menos' : `Ver todas (${lista.length})`}</button>` : ''}
+    <div class="pi-nota">Parada há muitos meses? Toque em ❌ para marcar como não fechou e informar o motivo.</div>
+  </div>`;
+}
+
+function _cardMotivos(ps) {
+  const perdidas = ps.filter(p => p.status === 'nao_fechou');
+  if (!perdidas.length) {
+    return `<div class="pi-card"><div class="pi-tit">❌ Por que não fechou</div>
+      <p class="pi-txt">Nenhuma proposta perdida ainda. Ao marcar "Não fechou", o app pergunta o motivo.</p></div>`;
+  }
+  const cont = {};
+  perdidas.forEach(p => { if (p.motivoPerda && MOTIVOS_PERDA[p.motivoPerda]) cont[p.motivoPerda] = (cont[p.motivoPerda] || 0) + 1; });
+  const semMotivo = perdidas.filter(p => !p.motivoPerda || !MOTIVOS_PERDA[p.motivoPerda]).length;
+  const classificadas = perdidas.length - semMotivo;
+  const ordem = Object.entries(cont).sort((a, b) => b[1] - a[1]);
+  const max = ordem.length ? ordem[0][1] : 1;
+  const top = ordem[0] && MOTIVOS_PERDA[ordem[0][0]];
+  return `<div class="pi-card">
+    <div class="pi-tit">❌ Por que não fechou <span class="pi-cont">${perdidas.length}</span></div>
+    ${ordem.length ? `<div class="pi-barras">
+      ${ordem.map(([k, n]) => `
+        <div class="pi-linha" title="${MOTIVOS_PERDA[k].label}: ${n} de ${classificadas} (${Math.round(n / classificadas * 100)}%)">
+          <span class="pi-rot">${MOTIVOS_PERDA[k].icone} ${MOTIVOS_PERDA[k].label}</span>
+          <span class="pi-trilho"><span style="width:${Math.max(4, n / max * 100)}%;background:${COR_PERDEU}"></span></span>
+          <span class="pi-num">${n} · ${Math.round(n / classificadas * 100)}%</span>
+        </div>`).join('')}
+    </div>` : ''}
+    ${top && top.dica ? `<p class="pi-txt pi-dica">💡 <strong>${top.label}</strong> é o principal motivo. ${top.dica}</p>` : ''}
+    ${semMotivo ? `<button class="btn btn-outline btn-sm" onclick="classificarPerdas()">Classificar ${semMotivo} proposta${semMotivo !== 1 ? 's' : ''} sem motivo</button>` : ''}
+  </div>`;
+}
+
+function _cardEvolucao(ps) {
+  const hoje = new Date();
+  const meses = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const doMes = ps.filter(p => String(p.data || '').startsWith(key));
+    meses.push({ key, rot: MESES_CURTOS[d.getMonth()], ano: d.getFullYear(),
+      fech: doMes.filter(p => p.status === 'fechado').length,
+      perd: doMes.filter(p => p.status === 'nao_fechou').length,
+      abr: doMes.filter(_aberta).length });
+  }
+  const maxTot = Math.max(1, ...meses.map(m => m.fech + m.perd + m.abr));
+  const alturaMax = 110;
+  const seg = (n, cor) => n ? `<span class="pi-seg" style="height:${Math.max(3, n / maxTot * alturaMax)}px;background:${cor}"></span>` : '';
+  const taxaTipo = tipo => {
+    const t = ps.filter(p => p.tipo === tipo);
+    const f = t.filter(p => p.status === 'fechado').length, n = t.filter(p => p.status === 'nao_fechou').length;
+    return f + n ? `${Math.round(f / (f + n) * 100)}% <span class="pi-nota">(${f} de ${f + n})</span>` : '—';
+  };
+  return `<div class="pi-card">
+    <div class="pi-tit">📈 Evolução — últimos 6 meses</div>
+    <div class="pi-legenda">
+      <span><i style="background:${COR_FECHOU}"></i>Fechou</span>
+      <span><i style="background:${COR_PERDEU}"></i>Não fechou</span>
+      <span><i style="background:${COR_ABERTO}"></i>Em aberto</span>
+    </div>
+    <div class="pi-colunas" role="table" aria-label="Propostas enviadas por mês">
+      ${meses.map(m => {
+        const tot = m.fech + m.perd + m.abr;
+        const dec = m.fech + m.perd;
+        const dica = `${m.rot}/${m.ano}: ${tot} enviada${tot !== 1 ? 's' : ''} — ${m.fech} fechou, ${m.perd} não fechou, ${m.abr} em aberto${dec ? ` · taxa ${Math.round(m.fech / dec * 100)}%` : ''}`;
+        return `<div class="pi-col" title="${dica}" role="row" aria-label="${dica}">
+          <span class="pi-tot">${tot || ''}</span>
+          <span class="pi-pilha">${seg(m.abr, COR_ABERTO)}${seg(m.perd, COR_PERDEU)}${seg(m.fech, COR_FECHOU)}</span>
+          <span class="pi-mes">${m.rot}</span>
+          <span class="pi-taxa">${dec ? Math.round(m.fech / dec * 100) + '%' : '—'}</span>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="pi-nota">Barras = propostas enviadas no mês, pela situação atual. Percentual = taxa de fechamento das já decididas.</div>
+    <div class="pi-tipos"><span>📐 Projetos: <strong>${taxaTipo('projeto')}</strong></span><span>🏗 Obras: <strong>${taxaTipo('obra')}</strong></span></div>
+  </div>`;
+}
+
+function _renderPropInsights(state, ps) {
+  return `<div class="pi-grid">${_cardMeta(state, ps)}${_cardFollowup(state, ps)}${_cardMotivos(ps)}${_cardEvolucao(ps)}</div>`;
+}
+
+export function definirMetaPropostas(state) {
+  const atual = +(state.metaPropostas && state.metaPropostas.valorMes) || 0;
+  const r = prompt('Meta de valor fechado por mês em propostas (R$):\n\nEx.: 20000', atual ? String(atual) : '');
+  if (r === null) return false;
+  const limpo = r.replace(/[^\d,]/g, '').replace(',', '.');
+  const v = Math.round(+limpo || 0);
+  state.metaPropostas = { ...(state.metaPropostas || {}), valorMes: v };
+  showToast(v ? `🎯 Meta definida: ${fmt(v)} por mês` : 'Meta removida', 2500);
+  return true;
+}
+
+export function marcarFollowup(state, id) {
+  const p = state.propostas.find(x => x.id === id);
+  if (!p) return false;
+  p.followupEm = new Date().toISOString();
+  showToast('✓ Contato registrado — volta para a lista em 7 dias se não houver resposta', 3500);
+  return true;
+}
+
+export function followupWhatsApp(state, id) {
+  const p = state.propostas.find(x => x.id === id);
+  if (!p) return false;
+  const nome = (p.cliente || '').split('/')[0].trim() || 'tudo bem';
+  const assunto = p.empreend ? ` (${p.empreend})` : '';
+  const msg = `Olá, ${nome}! Tudo bem? Passando para saber se você conseguiu analisar a proposta ${p.id}${assunto} que enviei. ` +
+    `Fico à disposição para tirar dúvidas ou ajustar o que for preciso, inclusive condições de pagamento.` +
+    (state.engNome ? `\n\n${state.engNome} — EJH Engenharia` : '\n\nEJH Engenharia');
+  window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  p.followupEm = new Date().toISOString();
+  return true;
+}
+
+// ── Motivo da perda (fila: um ou vários de uma vez) ──
+let _filaMotivo = [];
+let _filaTotal = 0;
+
+function _mostrarMotivo(state) {
+  const id = _filaMotivo[0];
+  const p = state.propostas.find(x => x.id === id);
+  if (!p) { closeModal('modal-motivo-perda'); return; }
+  const prog = _filaTotal > 1 ? ` · ${_filaTotal - _filaMotivo.length + 1} de ${_filaTotal}` : '';
+  safeInner('motivo-perda-prop', `<strong>${escapeHtml(p.cliente || '—')}</strong> · ${escapeHtml(p.empreend || p.id)} · ${fmt(+p.total || 0)}${prog}`);
+  safeInner('motivo-perda-opcoes', Object.entries(MOTIVOS_PERDA).map(([k, m]) =>
+    `<button type="button" class="motivo-btn${p.motivoPerda === k ? ' ativo' : ''}" onclick="salvarMotivoPerda('${k}')">${m.icone} ${m.label}</button>`).join(''));
+  const obs = document.getElementById('motivo-perda-obs');
+  if (obs) obs.value = p.motivoPerdaObs || '';
+  openModal('modal-motivo-perda');
+}
+
+export function abrirMotivoPerda(state, ids) {
+  _filaMotivo = [...ids];
+  _filaTotal = _filaMotivo.length;
+  if (_filaTotal) _mostrarMotivo(state);
+}
+
+export function classificarPerdas(state) {
+  const ids = state.propostas.filter(p => p.status === 'nao_fechou' && !(p.motivoPerda && MOTIVOS_PERDA[p.motivoPerda])).map(p => p.id);
+  abrirMotivoPerda(state, ids);
+}
+
+export function salvarMotivoPerda(state, motivo) {
+  const p = state.propostas.find(x => x.id === _filaMotivo[0]);
+  if (p && MOTIVOS_PERDA[motivo]) {
+    p.motivoPerda = motivo;
+    p.motivoPerdaObs = (document.getElementById('motivo-perda-obs')?.value || '').trim();
+  }
+  _filaMotivo.shift();
+  if (_filaMotivo.length) _mostrarMotivo(state); else closeModal('modal-motivo-perda');
+  return !!p;
+}
+
+export function pularMotivoPerda(state) {
+  _filaMotivo.shift();
+  if (_filaMotivo.length) _mostrarMotivo(state); else closeModal('modal-motivo-perda');
+}
+
+export function motivoPerdaTexto(p) {
+  const m = MOTIVOS_PERDA[p.motivoPerda];
+  return m ? `${m.icone} ${m.label}` : '';
+}
+
 function renderPropStats(state){
   const el = document.getElementById('prop-stats-panel');
   if(!el) return;
@@ -934,9 +1186,9 @@ function renderPropStats(state){
   const offPerdeu = C*pctFecha/100;
   const offAberto = offPerdeu + C*pctPerdeu/100;
   const donut =
-    slice(pctAberto,offAberto,'#93c5fd')+
-    slice(pctPerdeu,offPerdeu,'#fca5a5')+
-    slice(pctFecha, offFecha, '#6ee7b7');
+    slice(pctAberto,offAberto,COR_ABERTO)+
+    slice(pctPerdeu,offPerdeu,COR_PERDEU)+
+    slice(pctFecha, offFecha, COR_FECHOU);
 
   el.innerHTML=`
   <div style="background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 20px;margin-bottom:16px;display:flex;gap:20px;align-items:center;flex-wrap:wrap">
@@ -982,19 +1234,19 @@ function renderPropStats(state){
     <div style="flex:1;min-width:160px">
       <div style="font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px">TAXA DE CONVERSÃO</div>
       <div style="background:#f1f5f9;border-radius:8px;height:12px;overflow:hidden;margin-bottom:10px">
-        <div style="height:100%;background:linear-gradient(90deg,#6ee7b7,#10b981);border-radius:8px;width:${pctFecha}%;transition:width .4s"></div>
+        <div style="height:100%;background:${COR_FECHOU};border-radius:8px;width:${pctFecha}%;transition:width .4s"></div>
       </div>
       <div style="font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px">EM ABERTO vs PERDIDAS</div>
       <div style="background:#f1f5f9;border-radius:8px;height:12px;overflow:hidden">
-        <div style="height:100%;background:linear-gradient(90deg,#93c5fd,#3b82f6);border-radius:8px;width:${pctAberto}%;transition:width .4s"></div>
+        <div style="height:100%;background:${COR_ABERTO};border-radius:8px;width:${pctAberto}%;transition:width .4s"></div>
       </div>
       <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
-        <span style="font-size:10px;color:#6b7280;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:#6ee7b7;display:inline-block"></span>Fechadas ${pctFecha}%</span>
-        <span style="font-size:10px;color:#6b7280;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:#93c5fd;display:inline-block"></span>Em aberto ${pctAberto}%</span>
-        <span style="font-size:10px;color:#6b7280;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:#fca5a5;display:inline-block"></span>Perdidas ${pctPerdeu}%</span>
+        <span style="font-size:10px;color:#6b7280;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:${COR_FECHOU};display:inline-block"></span>Fechadas ${pctFecha}%</span>
+        <span style="font-size:10px;color:#6b7280;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:${COR_ABERTO};display:inline-block"></span>Em aberto ${pctAberto}%</span>
+        <span style="font-size:10px;color:#6b7280;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:${COR_PERDEU};display:inline-block"></span>Perdidas ${pctPerdeu}%</span>
       </div>
     </div>
-  </div>`;
+  </div>` + _renderPropInsights(state, ps);
 }
 
 export function renderPropostas(state){
@@ -1035,6 +1287,7 @@ export function renderPropostas(state){
               ${p.prazo?`<span>⏱ ${p.prazo}</span>`:''}
               <span style="background:${cor}22;color:${cor};padding:1px 8px;border-radius:12px;font-size:11px;font-weight:700">${isTipo}</span>
               <span style="background:${st.bg};color:${st.color};padding:1px 9px;border-radius:12px;font-size:11px;font-weight:700">${st.icon} ${st.label}</span>
+              ${p.status==='nao_fechou'?`<button onclick="abrirMotivoPerdaProposta('${p.id}')" style="border:1px dashed #f08a4b;background:transparent;color:#9a4a1c;padding:1px 8px;border-radius:12px;font-size:11px;font-weight:600;cursor:pointer" title="Alterar motivo">${motivoPerdaTexto(p)||'➕ Informar motivo'}</button>`:''}
               ${p.obraId?`<span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:1px 8px;border-radius:12px;font-size:11px;font-weight:700">🏗 ${p.obraId}</span>`:''}
               ${temAssinatura?'<span style="color:var(--green);font-weight:600">✅ Assinada</span>':''}
             </div>
@@ -1084,7 +1337,9 @@ export function atualizarStatusProposta(state, id, novoStatus) {
   if (idx < 0) return false;
   const p = state.propostas[idx];
   const jaFechado = p.status === 'fechado';
+  if (p.status !== novoStatus) p.statusEm = new Date().toISOString();
   p.status = novoStatus;
+  if (novoStatus === 'nao_fechou') abrirMotivoPerda(state, [id]);
   document.querySelectorAll('[id^="status-picker-"]').forEach(el => el.style.display = 'none');
   if (novoStatus === 'fechado' && !jaFechado && !p.obraId) {
     if (confirm(`🎉 Proposta ${id} FECHADA!\nDeseja criar a obra/projeto automaticamente no sistema?`)) {

@@ -24,14 +24,14 @@
 
 
 <!-- build:20260424_1930 -->
-<link rel="stylesheet" href="./styles.css?v=20261207c">
+<link rel="stylesheet" href="./styles.css?v=20261211b">
 <!-- Firebase compat -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 <!-- Main module -->
-<script type="module" src="./app.js?v=20261210c"></script>
+<script type="module" src="./app.js?v=20261211b"></script>
 <!-- SheetJS for Excel import -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <!-- Lucide icons (modern SVG icon library) -->
@@ -1849,6 +1849,16 @@
   <div id="notas-lista"></div>
   <div class="modal-actions">
     <button class="btn btn-outline" onclick="closeModal('modal-notas')">Fechar</button>
+  </div>
+</div></div>
+
+<div class="modal-bg" id="modal-motivo-perda"><div class="modal" style="max-width:480px">
+  <div class="modal-title">❌ Por que não fechou?</div>
+  <div id="motivo-perda-prop" style="font-size:12.5px;color:var(--muted);margin:-8px 0 14px"></div>
+  <div id="motivo-perda-opcoes" class="motivo-opcoes"></div>
+  <input id="motivo-perda-obs" placeholder="Detalhe (opcional) — ex.: achou caro o estrutural" style="width:100%;margin-top:12px;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:13.5px;box-sizing:border-box">
+  <div class="modal-actions">
+    <button class="btn btn-outline" onclick="pularMotivoPerda()">Pular</button>
   </div>
 </div></div>
 
