@@ -748,9 +748,8 @@ export function printProposta(state, id){
         .ass-espaco{height:64px}
         .ass-blk .ass-line{border-top:1.5px solid #1c2126;padding-top:9px;font-size:12px;color:#6b7068;text-align:center;line-height:1.5}
         @page{
-          size:A4;margin:14mm 13mm 17mm;
-          @bottom-left{content:"${cssStr(rodape)}";font:8pt 'DM Sans',Arial,sans-serif;color:#94a3b8;vertical-align:top;padding-top:5mm}
-          @bottom-right{content:"${cssStr(p.id)}  ·  Página " counter(page) " de " counter(pages);font:8pt 'DM Sans',Arial,sans-serif;color:#94a3b8;vertical-align:top;padding-top:5mm}
+          size:A4;margin:14mm 13mm 18mm;
+          @bottom-center{content:"${cssStr(unirNumeros(rodape))}\\A ${cssStr(p.id)}  ·  Página " counter(page) " de " counter(pages);white-space:pre-line;text-align:center;font:7.5pt/1.5 'DM Sans',Arial,sans-serif;color:#94a3b8;vertical-align:top;padding-top:4mm}
         }
         @media print{
           body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -825,6 +824,8 @@ function _buildEntregasHtml(itens) {
     </div>`;
 }
 
+// Telefones e números não se partem na quebra de linha
+const unirNumeros = t => String(t ?? '').replace(/(\d) (?=\d)/g, '$1\u00a0').replace(/\) (?=\d)/g, ')\u00a0');
 // Texto seguro para content:"..." do CSS (rodapé de página)
 const cssStr = v => String(v ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ').replace(/</g, '\\3C ');
 
